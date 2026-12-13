@@ -206,6 +206,10 @@ input[type=search]:focus,input[type=text]:focus{border-color:var(--accent)}
 @keyframes rise{from{transform:translateY(24px)}}
 .grip{width:40px;height:4px;margin:6px auto 12px;border-radius:9px;background:var(--line)}
 .sheet h3{margin:0 0 2px;font-size:19px}
+.shead{display:flex;align-items:flex-start;gap:12px}
+.shead>div{flex:1;min-width:0}
+.sheetx{flex:none;display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin-top:-2px;
+  border:0;border-radius:50%;background:var(--line);color:inherit;cursor:pointer}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:16px 0;font-size:14px}
 .kv dt{color:var(--soft)}.kv dt small{font-size:11.5px}.kv dd{margin:0;text-align:right;word-break:break-all}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:10px;border:0;border-radius:14px;
@@ -521,8 +525,11 @@ class OpenWrtRouterPanel extends HTMLElement {
     const t = this.t;
     const c = Object.values(this.data.clients).find((client) => client.mac === this._sheetMac);
     if (!c) return this._close();
-    this._sheet(`<div class="grip"></div><h3>${esc(c.name)}${c.is_new ? ` <em class="tag">${esc(t.isNew)}</em>` : ""}</h3>
-      <div class="sub">${esc(t.connectedTo)} ${esc(c.node)} · ${esc(c.band === "wired" ? t.wired : c.connection)}</div>
+    this._sheet(`<div class="grip"></div>
+      <div class="shead"><div>
+        <h3>${esc(c.name)}${c.is_new ? ` <em class="tag">${esc(t.isNew)}</em>` : ""}</h3>
+        <div class="sub">${esc(t.connectedTo)} ${esc(c.node)} · ${esc(c.band === "wired" ? t.wired : c.connection)}</div>
+      </div><button class="sheetx" data-do="close" aria-label="${esc(t.close)}" title="${esc(t.close)}">${svg("close", 20)}</button></div>
       <dl class="kv">
         ${c.signal == null ? "" : `<dt>${esc(t.signal)}</dt><dd>${bars(c.signal)} ${c.signal} dBm · ${esc(levelWord(t, c.signal))}</dd>`}
         <dt>${esc(t.address)}</dt><dd>${esc(c.ip || "—")}</dd><dt>MAC</dt><dd>${esc(c.mac)}</dd>
@@ -536,8 +543,7 @@ class OpenWrtRouterPanel extends HTMLElement {
         data-ip="${esc(c.static_ip || c.ip || "")}" data-fixed="${c.static_ip ? "1" : ""}">${esc(t.fixedIp)}${c.static_ip ? ` · ${esc(c.static_ip)}` : ""}</button>
       ${c.band === "wired" ? "" : Object.values(this.data.nodes).filter((n) => n.online && n.id !== c.node_id).map((n) =>
         `<button class="btn ghost" data-do="move" data-mac="${esc(c.mac)}" data-name="${esc(c.name)}" data-node="${esc(n.id)}" data-nodename="${esc(n.name)}">${esc(t.moveTo.replace("{node}", n.name))}</button>`).join("")}
-      ${c.band === "wired" ? "" : `<button class="btn ghost" data-do="kick" data-mac="${esc(c.mac)}" data-name="${esc(c.name)}">${esc(t.kick)}</button>`}
-      <button class="btn ghost" data-do="close">${esc(t.close)}</button>`);
+      ${c.band === "wired" ? "" : `<button class="btn ghost" data-do="kick" data-mac="${esc(c.mac)}" data-name="${esc(c.name)}">${esc(t.kick)}</button>`}`);
   }
 
   _sheet(html) {

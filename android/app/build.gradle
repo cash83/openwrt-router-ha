@@ -9,8 +9,8 @@ android {
         applicationId 'it.casa.wifi'
         minSdk 26
         targetSdk 35
-        versionCode 21
-        versionName '0.12.0'
+        versionCode 22
+        versionName '0.12.1'
     }
 
     // The page the app shows is the very file Home Assistant serves in its
