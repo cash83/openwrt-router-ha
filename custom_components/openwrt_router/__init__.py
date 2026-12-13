@@ -261,7 +261,10 @@ def ws_snapshot(
     {
         vol.Required("type"): f"{DOMAIN}/action",
         vol.Required("action"): vol.In(
-            ["refresh", "reboot", "leds", "radio", "restart_radio", "kick", "block", "move", "rename"]
+            [
+                "refresh", "reboot", "leds", "radio", "restart_radio", "kick", "block", "move",
+                "rename", "static_ip",
+            ]
         ),
         vol.Optional("entry_id"): str,
         vol.Optional("node"): vol.Any(str, None),
@@ -269,6 +272,7 @@ def ws_snapshot(
         vol.Optional("setting"): vol.In(RADIO_SETTINGS),
         vol.Optional("value"): vol.Any(str, bool),
         vol.Optional("mac"): str,
+        vol.Optional("label"): vol.Any(str, None),
         vol.Optional("ban_seconds"): vol.All(vol.Coerce(int), vol.Range(min=0, max=3600)),
     }
 )
@@ -302,6 +306,10 @@ async def ws_action(
             await coordinator.async_run(api.rename_node, msg["node"], str(msg["value"]))
         elif action == "block":
             await coordinator.async_run(api.block_client, msg["mac"], bool(msg["value"]))
+        elif action == "static_ip":
+            await coordinator.async_run(
+                api.set_static_ip, msg["mac"], str(msg.get("value") or ""), msg.get("label")
+            )
     except (HomeAssistantError, KeyError) as err:
         connection.send_error(msg["id"], "failed", str(err))
         return

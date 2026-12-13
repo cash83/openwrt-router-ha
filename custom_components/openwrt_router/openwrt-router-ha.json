@@ -46,7 +46,7 @@
 				"wireless"
 			],
 			"file": {
-				"/openwrt-router-ha/v2": [
+				"/openwrt-router-ha/v3": [
 					"read"
 				],
 				"/proc/stat": [
@@ -93,6 +93,7 @@
 				]
 			},
 			"uci": [
+				"dhcp",
 				"firewall",
 				"system",
 				"wireless"

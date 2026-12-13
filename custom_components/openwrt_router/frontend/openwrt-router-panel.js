@@ -19,6 +19,8 @@ const TEXT = {
     connectedTo: "Collegato a", since: "da", signal: "Segnale", address: "Indirizzo",
     internet: "Accesso a internet", blocked: "Bloccato", kick: "Scollega e fai riagganciare",
     close: "Chiudi", confirm: "Conferma", cancel: "Annulla",
+    fixedIp: "IP fisso", fixedRemove: "Togli l'IP fisso", badIp: "Questo non è un indirizzo.", fixed: "fisso",
+    fixedNote: "Lo riceve al prossimo rinnovo, o scollegandolo e ricollegandolo. Al salvataggio i nomi di casa non si risolvono per un istante.",
     askReboot: "Riavviare {name}? I dispositivi collegati a questo nodo perdono la rete per un paio di minuti.",
     askWifiOff: "Spegnere la rete {name} su tutti i nodi? I dispositivi che la usano si scollegano.",
     askWifiChange: "Cambiare {what} della rete {name}? Il Wi-Fi di quella banda si interrompe per circa mezzo minuto.",
@@ -45,6 +47,8 @@ const TEXT = {
     connectedTo: "Connected to", since: "for", signal: "Signal", address: "Address",
     internet: "Internet access", blocked: "Blocked", kick: "Disconnect and let it rejoin",
     close: "Close", confirm: "Confirm", cancel: "Cancel",
+    fixedIp: "Fixed IP", fixedRemove: "Remove the fixed IP", badIp: "That is not an address.", fixed: "fixed",
+    fixedNote: "It takes the address when its lease is renewed, or if you disconnect and reconnect it. Saving stops name lookups in the house for a moment.",
     askReboot: "Restart {name}? Devices on this node lose the network for a couple of minutes.",
     askWifiOff: "Turn off {name} on every node? Devices using it will disconnect.",
     askWifiChange: "Change the {what} of {name}? That band drops for about half a minute.",
@@ -208,6 +212,7 @@ input[type=search]:focus,input[type=text]:focus{border-color:var(--accent)}
   background:var(--accent);color:#fff;font:inherit;font-size:15px;font-weight:500;cursor:pointer}
 .btn.ghost{background:none;border:1px solid var(--line);color:inherit}
 .btn.danger{background:var(--low)}
+.btn.ghost.danger{background:none;border-color:var(--low);color:var(--low)}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));z-index:30;transform:translate(-50%,120px);
   max-width:92vw;padding:12px 18px;border-radius:99px;background:#222;color:#fff;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.4);transition:transform .2s}
@@ -503,7 +508,9 @@ class OpenWrtRouterPanel extends HTMLElement {
     this.shadowRoot.getElementById("clients").innerHTML = list.length ? list.map((c) => `
       <button class="row ${c.blocked ? "blocked" : ""}" data-client="${esc(c.mac)}">
         ${c.band === "wired" ? `<span class="bars">${svg("cable", 18)}</span>` : bars(c.signal)}
-        <span class="who"><b>${esc(c.name)}${c.is_new ? ` <em class="tag">${esc(t.isNew)}</em>` : ""}</b><span>${esc(c.node)} · ${esc(c.band === "wired" ? t.wired : c.connection)}${c.signal == null ? "" : ` · ${c.signal} dBm`}${c.ip ? ` · ${esc(c.ip)}` : ""}</span></span>
+        <span class="who"><b>${esc(c.name)}${c.is_new ? ` <em class="tag">${esc(t.isNew)}</em>` : ""}</b><span>${esc(c.node)} · ${esc(c.band === "wired" ? t.wired : c.connection)}${c.signal == null ? "" : ` · ${c.signal} dBm`}${c.ip ? ` · ${esc(c.ip)}` : ""}${
+          !c.static_ip ? "" : c.static_ip === c.ip ? ` · ${esc(t.fixed)}` : ` · ${esc(t.fixed)} ${esc(c.static_ip)}`
+        }</span></span>
         <span class="flow">${this._sort === "usage" && c.used_down != null
           ? `<b>↓ ${esc(size(c.used_down))}</b>↑ ${esc(size(c.used_up))}`
           : `<b>↓ ${esc(rate(c.down))}</b>↑ ${esc(rate(c.up))}`}</span>
@@ -525,6 +532,8 @@ class OpenWrtRouterPanel extends HTMLElement {
       </dl>
       <div class="field"><label>${esc(t.internet)}${c.blocked ? `<small>${esc(t.blocked)}</small>` : ""}</label>
         <button class="toggle ${c.blocked ? "" : "on"}" data-do="block" data-mac="${esc(c.mac)}" data-value="${c.blocked ? "" : "1"}" aria-pressed="${!c.blocked}"></button></div>
+      <button class="btn ghost" data-do="fix" data-mac="${esc(c.mac)}" data-name="${esc(c.name)}" data-label="${esc(c.named ? c.name : "")}"
+        data-ip="${esc(c.static_ip || c.ip || "")}" data-fixed="${c.static_ip ? "1" : ""}">${esc(t.fixedIp)}${c.static_ip ? ` · ${esc(c.static_ip)}` : ""}</button>
       ${c.band === "wired" ? "" : Object.values(this.data.nodes).filter((n) => n.online && n.id !== c.node_id).map((n) =>
         `<button class="btn ghost" data-do="move" data-mac="${esc(c.mac)}" data-name="${esc(c.name)}" data-node="${esc(n.id)}" data-nodename="${esc(n.name)}">${esc(t.moveTo.replace("{node}", n.name))}</button>`).join("")}
       ${c.band === "wired" ? "" : `<button class="btn ghost" data-do="kick" data-mac="${esc(c.mac)}" data-name="${esc(c.name)}">${esc(t.kick)}</button>`}
@@ -568,6 +577,25 @@ class OpenWrtRouterPanel extends HTMLElement {
     field.select();
   }
 
+  /** The address this client should always be handed, or none. */
+  _askIp(mac, name, label, address, fixed) {
+    const t = this.t;
+    this._sheetMac = null;
+    this._pending = null;
+    this._sheet(`<div class="grip"></div><h3>${esc(t.fixedIp)}</h3><div class="sub">${esc(name)}</div>
+      <input type="text" id="fixed-ip" value="${esc(address)}" maxlength="15" inputmode="decimal" autocomplete="off" spellcheck="false">
+      <p class="sub">${esc(t.fixedNote)}</p>
+      <div class="pair"><button class="btn ghost" data-do="close">${esc(t.cancel)}</button>
+      <button class="btn" data-do="fix-go" data-mac="${esc(mac)}" data-label="${esc(label)}">${esc(t.save)}</button></div>
+      ${fixed ? `<button class="btn ghost danger" data-do="fix-off" data-mac="${esc(mac)}">${esc(t.fixedRemove)}</button>` : ""}`);
+    const field = this.shadowRoot.getElementById("fixed-ip");
+    field.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") this.shadowRoot.querySelector('[data-do="fix-go"]').click();
+    });
+    field.focus();
+    field.select();
+  }
+
   _click(event) {
     const target = event.target.closest("[data-do],[data-filter],[data-sort],[data-client]");
     if (!target) return;
@@ -590,6 +618,17 @@ class OpenWrtRouterPanel extends HTMLElement {
       case "leds": return this._act({ action: "leds", node: d.node, value: on });
       case "reboot": return this._ask(t.askReboot.replace("{name}", d.name), { action: "reboot", node: d.node }, true);
       case "block": return this._act({ action: "block", mac: d.mac, value: on });
+      case "fix": return this._askIp(d.mac, d.name, d.label, d.ip, d.fixed === "1");
+      case "fix-go": {
+        const field = this.shadowRoot.getElementById("fixed-ip");
+        const value = field ? field.value.trim() : "";
+        const parts = value.split(".");
+        const valid = parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) < 256);
+        if (!valid) { this._toast(t.badIp, true); return field && field.focus(); }
+        this._close();
+        return this._act({ action: "static_ip", mac: d.mac, value, label: d.label || null });
+      }
+      case "fix-off": this._close(); return this._act({ action: "static_ip", mac: d.mac, value: "" });
       case "move": return this._ask(t.askMove.replace("{name}", d.name).replace(/\{node\}/g, d.nodename), { action: "move", mac: d.mac, node: d.node });
       case "kick": return this._ask(t.askKick.replace("{name}", d.name), { action: "kick", mac: d.mac });
       case "radio": {

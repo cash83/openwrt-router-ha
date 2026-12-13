@@ -26,6 +26,9 @@ through `usteer` and use the same login.
   to get a notification on the phone.
 - **Data used** by each device since it joined its node (the counters restart when it
   reconnects or changes node).
+- **A fixed address**: from a device's card, the address the router should always
+  hand it. It is the same reservation LuCI writes, so one made here is the one seen
+  there; the device takes it when its lease is renewed.
 - **Send a device to a node**: from its card, "connect to" another node. The other nodes
   turn it away for a minute, so it joins the chosen one; afterwards it is free to roam.
 - **Services** `openwrt_router.kick_client` and `openwrt_router.block_client`.

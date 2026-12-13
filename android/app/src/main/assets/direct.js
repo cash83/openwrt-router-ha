@@ -46,6 +46,34 @@
   };
   const toInt = (ip) => ip.split(".").reduce((sum, part) => sum * 256 + Number(part), 0);
   const toIp = (n) => [24, 16, 8, 0].map((s) => Math.floor(n / 2 ** s) % 256).join(".");
+  const isIp = (text) => {
+    const parts = String(text || "").split(".");
+    return parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) < 256);
+  };
+
+  /** The "host" sections of the dhcp configuration, by hardware address. One
+   *  without an address only gives the client its name, and is still the
+   *  section to change later, so that it does not end up with two. */
+  const staticHosts = (config) => {
+    const found = {};
+    for (const [id, section] of Object.entries(config || {})) {
+      if (!section || section[".type"] !== "host") continue;
+      const macs = Array.isArray(section.mac) ? section.mac : String(section.mac || "").split(/\s+/);
+      for (const mac of macs) {
+        const key = mac12(mac);
+        if (key.length === 12 && !found[key]) found[key] = { ...section, id };
+      }
+    }
+    return found;
+  };
+
+  /** A label turned into a name dnsmasq accepts, or nothing. A client nobody
+   *  has named is called after its hardware address, and that is not a name. */
+  const hostName = (label) => {
+    const name = String(label || "").replace(/[^A-Za-z0-9-]/g, "-").replace(/^-+|-+$/g, "").slice(0, 63);
+    if (!/^[A-Za-z0-9]/.test(name) || /^[0-9-]+$/.test(name)) return "";
+    return /^[0-9A-Fa-f]{12}$/.test(name.replace(/-/g, "")) ? "" : name;
+  };
 
   class AuthError extends Error {}
 
@@ -332,7 +360,9 @@
       }
       const wan = interfaces.wan || {}, lan = interfaces.lan || {};
       const wanDevice = (await this.call("network.device", "status", { name: wan.l3_device || "eth0" })) || {};
-      const dhcp = ((((await this.call("uci", "get", { config: "dhcp" })) || {}).values) || {}).lan || {};
+      const dhcpConfig = ((await this.call("uci", "get", { config: "dhcp" })) || {}).values || {};
+      const dhcp = dhcpConfig.lan || {};
+      const reserved = staticHosts(dhcpConfig);
       const firewall = ((await this.call("uci", "get", { config: "firewall" })) || {}).values || {};
       const blocked = new Set(Object.entries(firewall)
         .filter(([name, section]) => name.startsWith(BLOCK) && section.enabled !== "0")
@@ -371,6 +401,7 @@
           used_down: Math.round((station.tx / 1048576) * 10) / 10,
           used_up: Math.round((station.rx / 1048576) * 10) / 10,
           blocked: blocked.has(key),
+          static_ip: (reserved[key] || {}).ip || null,
         };
       }
 
@@ -390,7 +421,8 @@
         clients[key] = {
           mac: colon(key), name: names[key] || colon(key), named: key in names, ip: addresses[key] || address,
           node_id: main.id, node: main.name, ifname: null, band: "wired", connection: "Ethernet",
-          signal: null, connected: null, up: 0, down: 0, used_down: null, used_up: null, blocked: blocked.has(key),
+          signal: null, connected: null, up: 0, down: 0, used_down: null, used_up: null,
+          blocked: blocked.has(key), static_ip: (reserved[key] || {}).ip || null,
         };
       }
       for (const key of [...this.bytes.keys()]) if (!best[key]) this.bytes.delete(key);
@@ -411,14 +443,14 @@
       const lanAddress = (lan["ipv4-address"] || [{}])[0];
       const wanAddress = (wan["ipv4-address"] || [{}])[0];
       const statistics = wanDevice.statistics || {};
-      let dhcpStart = null, dhcpEnd = null;
+      let dhcpStart = null, dhcpEnd = null, netmask = null;
       if (lanAddress.address && lanAddress.mask != null) {
-        const mask = lanAddress.mask === 0 ? 0 : (2 ** 32 - 2 ** (32 - lanAddress.mask));
-        const network = Math.floor(toInt(lanAddress.address) / 2 ** (32 - lanAddress.mask)) * 2 ** (32 - lanAddress.mask);
+        const span = 2 ** (32 - lanAddress.mask);
+        netmask = toIp(lanAddress.mask === 0 ? 0 : 2 ** 32 - span);
+        const network = Math.floor(toInt(lanAddress.address) / span) * span;
         const first = network + Number(dhcp.start || 100);
         dhcpStart = toIp(first);
         dhcpEnd = toIp(first + Number(dhcp.limit || 150) - 1);
-        void mask;
       }
       const lease = /^\s*(\d+)\s*([smhdw]?)\s*$/.exec(dhcp.leasetime || "");
       const top = (field) => everyone.reduce((a, b) => (!a || b[field] > a[field] ? b : a), null);
@@ -436,7 +468,7 @@
           dns: wan["dns-server"] || [],
           download_mb: Math.round(((statistics.rx_bytes || 0) / megabyte) * 100) / 100,
           upload_mb: Math.round(((statistics.tx_bytes || 0) / megabyte) * 100) / 100,
-          lan_ip: lanAddress.address || null, netmask: null, dhcp_start: dhcpStart, dhcp_end: dhcpEnd,
+          lan_ip: lanAddress.address || null, netmask, dhcp_start: dhcpStart, dhcp_end: dhcpEnd,
           dhcp_lease: lease ? Number(lease[1]) * { s: 1, m: 60, "": 60, h: 3600, d: 86400, w: 604800 }[lease[2]] : null,
           arp_entries: arp,
         },
@@ -586,6 +618,58 @@
       await this.call("rc", "init", { name: "firewall", action: "reload" }, { strict: true });
     }
 
+    /** Always hand the same address to one client; an empty address undoes it. */
+    async setStaticIp(mac, address, label) {
+      const key = mac12(mac);
+      if (key.length !== 12) throw new Error("non è un indirizzo fisico");
+      const config = ((await this.call("uci", "get", { config: "dhcp" })) || {}).values || {};
+      const reserved = staticHosts(config);
+      const mine = reserved[key];
+      address = String(address || "").trim();
+
+      if (!address) {
+        if (!mine || !mine.ip) return;
+        // A section that also carries a name is left standing without its
+        // address: the name is the client's name on the local network.
+        await this.call("uci", "delete", mine.name
+          ? { config: "dhcp", section: mine.id, options: ["ip"] }
+          : { config: "dhcp", section: mine.id }, { strict: true });
+      } else {
+        this.checkFree(address, key, reserved);
+        const values = { mac: [colon(key)], ip: address };
+        if (mine) {
+          // Whatever this section is called, it was called that before: the
+          // name is not ours to change from here.
+          await this.call("uci", "set", { config: "dhcp", section: mine.id, values }, { strict: true });
+        } else {
+          const taken = new Set(Object.values(reserved).map((section) => String(section.name || "")));
+          const name = hostName(label);
+          if (name && !taken.has(name)) values.name = name;
+          await this.call("uci", "add", { config: "dhcp", type: "host", values }, { strict: true });
+        }
+      }
+      await this.call("uci", "commit", { config: "dhcp" }, { strict: true });
+      await this.call("rc", "init", { name: "dnsmasq", action: "restart" }, { strict: true });
+    }
+
+    /** Refuse an address that is not ours to give, before writing anything. */
+    checkFree(address, key, reserved) {
+      if (!isIp(address)) throw new Error(`${address} non è un indirizzo`);
+      const network = (this.snapshot && this.snapshot.network) || {};
+      if (address === network.lan_ip) throw new Error("questo è l'indirizzo del router");
+      if (network.lan_ip && network.netmask) {
+        const mask = toInt(network.netmask);
+        if ((toInt(address) & mask) !== (toInt(network.lan_ip) & mask)) {
+          throw new Error(`${address} è fuori dalla rete di casa`);
+        }
+      }
+      for (const [other, section] of Object.entries(reserved)) {
+        if (other !== key && section.ip === address) {
+          throw new Error(`${address} è già riservato a ${colon(other)}`);
+        }
+      }
+    }
+
     async kickClient(mac, banSeconds) {
       const client = this.snapshot && this.snapshot.clients[mac12(mac)];
       if (!client || !client.ifname) throw new Error("il dispositivo non è collegato in Wi-Fi");
@@ -703,6 +787,7 @@
       else if (m.action === "move") await this.moveClient(m.mac, m.node);
       else if (m.action === "kick") await this.kickClient(m.mac, m.ban_seconds);
       else if (m.action === "block") await this.blockClient(m.mac, Boolean(m.value));
+      else if (m.action === "static_ip") await this.setStaticIp(m.mac, m.value, m.label);
       this.readAt = 0;
       return { ok: true };
     }

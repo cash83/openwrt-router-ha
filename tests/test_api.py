@@ -117,7 +117,13 @@ class Fake(api.OpenWrtApi):
                         "statistics": {"rx_bytes": 2 * 1024 * 1024, "tx_bytes": 1024 * 1024}}
             return {"macaddr": "80:af:ca:00:00:03" if base == MAIN else "80:af:ca:00:00:11"}
         if key == "uci.get" and args.get("config") == "dhcp":
-            return {"values": {"lan": {"start": "10", "limit": "241", "leasetime": "2h"}}}
+            return {"values": {
+                "lan": {".type": "dhcp", "start": "10", "limit": "241", "leasetime": "2h"},
+                "cfg0a93": {".type": "host", "name": "printer", "mac": "AA:BB:CC:00:00:02",
+                            "ip": "192.168.50.30"},
+                # Only a name, no address: how a client gets a local name.
+                "cfg0a94": {".type": "host", "name": "tv", "mac": ["AA:BB:CC:00:00:09"]},
+            }}
         if key == "uci.get" and args.get("config") == "system":
             return {"values": {"cfg01e48a": {".type": "system", "hostname": "Ufficio"},
                                "ntp": {".type": "timeserver"}}}
@@ -285,6 +291,85 @@ def test_blocking_writes_one_named_firewall_rule(router: Fake) -> None:
     assert not [c for c in router.calls if c[1:3] == ("uci", "add")]
     assert [c[3]["section"] for c in router.calls if c[1:3] == ("uci", "delete")] == [
         "habrk_aabbcc000001"]
+
+
+def test_a_reserved_address_is_reported_on_the_client(router: Fake) -> None:
+    clients = router.collect()["clients"]
+    assert clients["aabbcc000002"]["static_ip"] == "192.168.50.30"
+    assert clients["aabbcc000001"]["static_ip"] is None
+    assert clients["aabbcc000009"]["static_ip"] is None  # wired
+
+
+def test_reserving_an_address_writes_one_host_section(router: Fake) -> None:
+    router.collect()
+    router.calls.clear()
+    router.set_static_ip("AA-BB-CC-00-00-01", "192.168.50.40", "phone")
+    added = [c for c in router.calls if c[1:3] == ("uci", "add")]
+    assert added[0][3] == {
+        "config": "dhcp", "type": "host",
+        "values": {"mac": ["AA:BB:CC:00:00:01"], "ip": "192.168.50.40", "name": "phone"},
+    }
+    assert [c[1:3] for c in router.calls[-2:]] == [("uci", "commit"), ("rc", "init")]
+    assert router.calls[-1][3] == {"name": "dnsmasq", "action": "restart"}
+
+
+def test_an_address_already_reserved_is_changed_in_place(router: Fake) -> None:
+    router.collect()
+    router.calls.clear()
+    router.set_static_ip("aa:bb:cc:00:00:02", "192.168.50.31", "something else")
+    assert not [c for c in router.calls if c[1:3] == ("uci", "add")]
+    written = [c for c in router.calls if c[1:3] == ("uci", "set")]
+    assert written[0][3]["section"] == "cfg0a93"
+    assert written[0][3]["values"]["ip"] == "192.168.50.31"
+    # Whatever the section is called, it was called that before us.
+    assert "name" not in written[0][3]["values"]
+
+
+def test_an_empty_address_removes_the_reservation(router: Fake) -> None:
+    router.collect()
+    router.calls.clear()
+    router.set_static_ip("aa:bb:cc:00:00:02", "")
+    # The section carries a name too, so only the address goes.
+    assert [c[3] for c in router.calls if c[1:3] == ("uci", "delete")] == [
+        {"config": "dhcp", "section": "cfg0a93", "options": ["ip"]}]
+    assert [c[1:3] for c in router.calls[-2:]] == [("uci", "commit"), ("rc", "init")]
+    router.calls.clear()
+    router.set_static_ip("aa:bb:cc:00:00:01", "")  # had none: nothing to do
+    assert router.calls == [(MAIN, "uci", "get", {"config": "dhcp"})]
+    router.calls.clear()
+    router.set_static_ip("aa:bb:cc:00:00:09", "")  # name only: nothing to do either
+    assert router.calls == [(MAIN, "uci", "get", {"config": "dhcp"})]
+
+
+def test_a_client_that_only_had_a_name_keeps_its_section(router: Fake) -> None:
+    router.collect()
+    router.calls.clear()
+    router.set_static_ip("AA:BB:CC:00:00:09", "192.168.50.50", "ha")
+    assert not [c for c in router.calls if c[1:3] == ("uci", "add")]
+    written = [c for c in router.calls if c[1:3] == ("uci", "set")][0][3]
+    assert written["section"] == "cfg0a94"
+    assert written["values"]["ip"] == "192.168.50.50"
+    # Its own name stays: "ha" would be a second name for the same section.
+    assert "name" not in written["values"]
+
+
+def test_an_address_that_is_not_ours_to_give_is_refused(router: Fake) -> None:
+    router.collect()
+    for address in ("192.168.50.30", "192.168.50.1", "10.0.0.5", "casa"):
+        router.calls.clear()
+        with pytest.raises(api.OpenWrtError):
+            router.set_static_ip("AA:BB:CC:00:00:01", address)
+        assert not [c for c in router.calls if c[2] in ("add", "set", "commit")]
+
+
+def test_a_name_that_is_taken_or_meaningless_is_left_out(router: Fake) -> None:
+    router.collect()
+    for label in ("printer", "AA:BB:CC:00:00:01", "", "---"):
+        router.calls.clear()
+        router.set_static_ip("AA:BB:CC:00:00:01", "192.168.50.40", label)
+        values = [c for c in router.calls if c[1:3] == ("uci", "add")][0][3]["values"]
+        assert "name" not in values
+    assert api.host_name("Pixel 9 (Gabriele)") == "Pixel-9--Gabriele"
 
 
 def test_kick_goes_to_the_access_point_the_client_is_on(router: Fake) -> None:

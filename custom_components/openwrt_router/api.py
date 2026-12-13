@@ -113,6 +113,42 @@ def _split_htmode(htmode: str | None) -> tuple[str, str]:
     return (match.group(1), match.group(2)) if match else ("HT", "20")
 
 
+def static_hosts(dhcp_config: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The "host" sections of the dhcp configuration, by hardware address.
+
+    A reservation is a "host" section, the very thing LuCI writes, so one made
+    from here and one made there are the same object. A section may list more
+    than one hardware address; each of them gets the same reserved address.
+
+    Sections with no address are kept: they give a client its name on the local
+    network and nothing else, and they are the section to change when that
+    client is later given a fixed address — otherwise it would get a second one.
+    """
+    reserved: dict[str, dict[str, Any]] = {}
+    for name, section in (dhcp_config or {}).items():
+        if not isinstance(section, dict) or section.get(".type") != "host":
+            continue
+        raw = section.get("mac")
+        macs = raw if isinstance(raw, list) else str(raw or "").split()
+        for mac in macs:
+            key = mac12(mac)
+            if len(key) == 12:
+                reserved.setdefault(key, {**section, "id": name})
+    return reserved
+
+
+def host_name(label: str | None) -> str:
+    """A label turned into a name dnsmasq accepts, or nothing.
+
+    A client nobody has named is called after its hardware address, and that is
+    not a name: it would only put AA-BB-CC-00-00-01 in the local lookups.
+    """
+    name = re.sub(r"[^A-Za-z0-9-]", "-", str(label or "")).strip("-")[:63]
+    if not re.match(r"^[A-Za-z0-9]", name) or re.fullmatch(r"[0-9-]+", name):
+        return ""
+    return "" if re.fullmatch(r"[0-9A-Fa-f]{12}", name.replace("-", "")) else name
+
+
 class OpenWrtApi:
     """Session handling, one poll of everything, and the few things we change."""
 
@@ -504,9 +540,9 @@ class OpenWrtApi:
         wan_device = (
             self.call("network.device", "status", {"name": wan.get("l3_device") or "eth0"}) or {}
         )
-        dhcp = ((self.call("uci", "get", {"config": "dhcp"}) or {}).get("values") or {}).get(
-            "lan"
-        ) or {}
+        dhcp_config = (self.call("uci", "get", {"config": "dhcp"}) or {}).get("values") or {}
+        dhcp = dhcp_config.get("lan") or {}
+        reserved = static_hosts(dhcp_config)
         firewall = (self.call("uci", "get", {"config": "firewall"}) or {}).get("values") or {}
         blocked = {
             name[len(BLOCK_RULE_PREFIX):]
@@ -568,6 +604,7 @@ class OpenWrtApi:
                 "used_down": round(station["tx"] / 1048576, 1),
                 "used_up": round(station["rx"] / 1048576, 1),
                 "blocked": key in blocked,
+                "static_ip": (reserved.get(key) or {}).get("ip"),
             }
 
         lan_port = lan.get("l3_device") or "br-lan"
@@ -604,6 +641,7 @@ class OpenWrtApi:
                 "used_down": None,
                 "used_up": None,
                 "blocked": key in blocked,
+                "static_ip": (reserved.get(key) or {}).get("ip"),
             }
         for gone in set(self._bytes) - set(best):
             self._bytes.pop(gone, None)
@@ -959,6 +997,78 @@ class OpenWrtApi:
             )
         self.call("uci", "commit", {"config": "firewall"}, strict=True)
         self.call("rc", "init", {"name": "firewall", "action": "reload"}, strict=True)
+
+    def set_static_ip(self, mac: str, address: str | None, label: str | None = None) -> None:
+        """Always hand the same address to one client, or stop doing it.
+
+        An empty address removes the reservation. The client keeps the address
+        it already has until its lease is renewed; dnsmasq is restarted so the
+        change is live, which costs the house its name lookups for a moment.
+        """
+        key = mac12(mac)
+        if len(key) != 12:
+            raise OpenWrtError("not a hardware address")
+        config = (self.call("uci", "get", {"config": "dhcp"}) or {}).get("values") or {}
+        reserved = static_hosts(config)
+        mine = reserved.get(key)
+        address = str(address or "").strip()
+
+        if not address:
+            if mine is None or not mine.get("ip"):
+                return
+            # A section that also carries a name is left standing without its
+            # address: the name is the client's name on the local network, and
+            # it was there before anyone asked for a fixed address.
+            self.call(
+                "uci", "delete",
+                {"config": "dhcp", "section": mine["id"]}
+                if not mine.get("name")
+                else {"config": "dhcp", "section": mine["id"], "options": ["ip"]},
+                strict=True,
+            )
+        else:
+            self._check_free(address, key, reserved)
+            values: dict[str, Any] = {"mac": [mac_colon(key)], "ip": address}
+            if mine:
+                # Whatever this section is called, it was called that before:
+                # the name is not ours to change from here.
+                self.call(
+                    "uci", "set",
+                    {"config": "dhcp", "section": mine["id"], "values": values},
+                    strict=True,
+                )
+            else:
+                taken = {str(section.get("name") or "") for section in reserved.values()}
+                name = host_name(label)
+                if name and name not in taken:
+                    values["name"] = name
+                self.call(
+                    "uci", "add", {"config": "dhcp", "type": "host", "values": values}, strict=True
+                )
+        self.call("uci", "commit", {"config": "dhcp"}, strict=True)
+        self.call("rc", "init", {"name": "dnsmasq", "action": "restart"}, strict=True)
+
+    def _check_free(self, address: str, key: str, reserved: dict[str, dict[str, Any]]) -> None:
+        """Refuse an address that is not ours to give, before writing anything."""
+        try:
+            wanted = ipaddress.ip_address(address)
+        except ValueError:
+            raise OpenWrtError(f"{address} is not an address") from None
+        network = self.snapshot.get("network") or {}
+        if address == network.get("lan_ip"):
+            raise OpenWrtError("that is the router's own address")
+        if network.get("lan_ip") and network.get("netmask"):
+            try:
+                lan = ipaddress.ip_network(
+                    f"{network['lan_ip']}/{network['netmask']}", strict=False
+                )
+            except ValueError:
+                lan = None
+            if lan is not None and wanted not in lan:
+                raise OpenWrtError(f"{address} is outside the home network")
+        for other, section in reserved.items():
+            if other != key and section.get("ip") == address:
+                raise OpenWrtError(f"{address} is already reserved for {mac_colon(other)}")
 
     def kick_client(self, mac: str, ban_seconds: int = 0) -> None:
         """Disconnect a wireless client; it reconnects to the node it hears best."""
