@@ -10,7 +10,7 @@
   const TOPICS = ["cellular.modems_info", "cellular.modems_status", "cellular.networks_info", "cloud.status", "mptun.IPRB_status"];
   // A topic this router never answered is, after a few silences, only tried now and then.
   const SILENCES = 3, TRY_AGAIN = 20;
-  const ALL_PLUGINS = 4;
+  const ALL_PLUGINS = 4, LIST_LOADING = 1;
   const TECHNOLOGY = { 2: "2G", 3: "3G", 4: "4G", 41: "4G+", 5: "5G SA", 51: "5G NSA" };
   const MODES = ["AUTO", "NR5G", "LTE"];
   const GROUPS = ["LTE", "NR-NSA", "NR-SA"];
@@ -110,6 +110,7 @@
       this.silent = {};
       this.readings = 0;
       this.storageService = null;
+      this.counted = null;
       this.snapshot = {};
     }
 
@@ -340,8 +341,13 @@
 
     async pluginCount() {
       const reply = await this.read("plugins", "get_repository_status", {}, 3600);
-      if (!isObject(reply) || reply.count_installed == null) return null;
-      return { installed: Number(reply.count_installed), updates: Number(reply.count_updatable || 0) };
+      if (!isObject(reply)) return null;
+      if (reply.status === LIST_LOADING || reply.count_installed == null) {
+        this.changed("plugins"); // no numbers while the list is downloaded: ask again next time
+        return this.counted;
+      }
+      this.counted = { installed: Number(reply.count_installed), updates: Number(reply.count_updatable || 0) };
+      return this.counted;
     }
 
     get goodpas() { return (this.topics["mptun.IPRB_status"] || {}).status || {}; }

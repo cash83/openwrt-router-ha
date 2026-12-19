@@ -437,6 +437,19 @@ def test_services_that_are_on_are_adjusted_from_the_page(router: Router) -> None
         assert router.changes == [], wrong
 
 
+def test_the_plugins_stay_while_their_list_is_downloaded(router: Router) -> None:
+    client = _client(router)
+    before = client.collect()["plugins"]
+    assert before["installed"] == 310
+    ready = router.replies["plugins.get_repository_status"]
+    for loading in ({"status": 1}, {"status": 1, "count_installed": 0, "count_updatable": 0}, {}):
+        router.replies["plugins.get_repository_status"] = loading
+        client.perform("refresh_plugins", {})
+        assert client.collect()["plugins"] == before
+    router.replies["plugins.get_repository_status"] = {**ready, "count_updatable": 7}
+    assert client.collect()["plugins"] == {"installed": 310, "updates": 7}
+
+
 def test_an_expired_session_is_opened_again_once(router: Router) -> None:
     client = _client(router)
     client.collect()

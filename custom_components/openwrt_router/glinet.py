@@ -89,6 +89,7 @@ DNS_SERVERS = 4
 
 ONE_SMS, READ_SMS, RECEIVED_SMS = 10, 1, 12
 ALL_PLUGINS = 4
+LIST_LOADING = 1
 
 
 class GlinetError(Exception):
@@ -376,6 +377,7 @@ class GlinetApi:
         self._silent: dict[str, int] = {}
         self._readings = 0
         self._storage_service: str | None = None
+        self._plugin_count: dict[str, int] | None = None
         self._refused_until = 0.0
         self._missing: set[str] = set()
         self._kept: dict[str, tuple[float, Any]] = {}
@@ -652,9 +654,14 @@ class GlinetApi:
 
     def _plugins(self) -> dict[str, int] | None:
         reply = self.read("plugins", "get_repository_status", every=3600)
-        if not isinstance(reply, dict) or reply.get("count_installed") is None:
+        if not isinstance(reply, dict):
             return None
-        return {"installed": int(reply["count_installed"]), "updates": int(reply.get("count_updatable") or 0)}
+        if reply.get("status") == LIST_LOADING or reply.get("count_installed") is None:
+            self._changed("plugins")  # no numbers while the list is downloaded: ask again next time
+            return self._plugin_count
+        self._plugin_count = {"installed": int(reply["count_installed"]),
+                              "updates": int(reply.get("count_updatable") or 0)}
+        return self._plugin_count
 
     def _services(self, status: dict[str, Any], storage: dict[str, Any] | None) -> dict[str, bool]:
         found: dict[str, bool] = {}
