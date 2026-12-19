@@ -148,7 +148,11 @@ def router() -> Any:
             self.wfile.write(data)
 
         def do_POST(self) -> None:  # noqa: N802
-            asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            sent = self.rfile.read(int(self.headers["Content-Length"]))
+            if self.path.startswith("/cgi-bin/"):  # the rights file: this router takes none
+                self.send_error(404)
+                return
+            asked = json.loads(sent)
             if self.path == "/ubus" and state.ubus is not None:
                 session, obj, method, args = (*asked["params"], {}, {}, {})[:4]
                 if (obj, method) == ("session", "login"):
@@ -223,6 +227,10 @@ def router() -> Any:
     yield state
     server.shutdown()
     server.server_close()
+    # Whoever asked has hung up by now: let the last answers finish.
+    for thread in threading.enumerate():
+        if "process_request_thread" in thread.name:
+            thread.join(5)
 
 
 def _client(state: Router, password: str = PASSWORD) -> Any:

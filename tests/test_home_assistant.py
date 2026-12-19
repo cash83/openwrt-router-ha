@@ -1,17 +1,20 @@
 """The whole integration inside Home Assistant, against the fake GL.iNet router.
 
-Needs pytest-homeassistant-custom-component; without it these are skipped.
+Needs pytest-homeassistant (pytest-homeassistant-custom-component before Home
+Assistant 2026.12); without it these are skipped.
 """
 
 from __future__ import annotations
 
 import sys
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-pytest.importorskip("pytest_homeassistant_custom_component")
+if not any(map(find_spec, ("pytest_homeassistant", "pytest_homeassistant_custom_component"))):
+    pytest.skip("Home Assistant's test package is missing", allow_module_level=True)
 
 # Before Home Assistant's own test folder of the same name gets in the way.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -20,7 +23,7 @@ import custom_components.openwrt_router  # noqa: E402, F401
 from homeassistant import config_entries  # noqa: E402
 from homeassistant.const import STATE_UNAVAILABLE  # noqa: E402
 from homeassistant.exceptions import HomeAssistantError  # noqa: E402
-from homeassistant.helpers import entity_registry as er  # noqa: E402
+from homeassistant.helpers import device_registry as dr, entity_registry as er, frame  # noqa: E402
 from homeassistant.setup import async_setup_component  # noqa: E402
 
 from test_glinet import PASSWORD, Router, router  # noqa: E402, F401
@@ -199,3 +202,68 @@ async def test_a_wrong_password_is_reported(hass: Any, router: Router, ready: No
         form["flow_id"], {"host": router.base, "username": "root", "password": "sbagliata"})
     assert again["errors"] == {"base": "invalid_auth"}
     assert router.logins == 0
+
+
+NODE, CLIENT = "94:83:C4:00:00:02", "AABBCC000009"
+
+
+@pytest.fixture
+async def family(hass: Any, entry: Any, monkeypatch: Any) -> Any:  # noqa: F811
+    """The same network with a second node, listed before the main router, and a tracked client."""
+    collect = type(entry.runtime_data.api).collect
+
+    def with_a_node(self: Any) -> dict[str, Any]:
+        data = collect(self)
+        node = {**data["nodes"][data["main"]], "id": NODE, "name": "Mansarda",
+                "host": "192.168.1.2", "is_main": False}
+        return {**data, "nodes": {NODE: node, **data["nodes"]}}
+
+    monkeypatch.setattr(type(entry.runtime_data.api), "collect", with_a_node)
+    hass.config_entries.async_update_entry(entry, options={"tracked_clients": [CLIENT]})
+    await hass.async_block_till_done()
+    return entry
+
+
+def _tree(hass: Any, entry: Any) -> dict[str, tuple[str, str | None]]:
+    """Each device of the network: its id, and the name of the one it hangs from."""
+    devices = {d.id: d for d in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)}
+    return {next(iter(d.identifiers))[1]: (d.id, devices[d.via_device_id].name if d.via_device_id else None)
+            for d in devices.values()}
+
+
+async def test_every_device_hangs_from_the_main_router(hass: Any, family: Any) -> None:
+    main = family.runtime_data.main
+    assert {k: above for k, (_, above) in _tree(hass, family).items()} == {
+        main["id"]: None, NODE: main["name"], f"{main['id']}_modem": main["name"],
+        f"client_{CLIENT.lower()}": main["name"]}
+
+
+async def test_devices_are_set_up_without_deprecated_calls(hass: Any, family: Any, caplog: Any) -> None:
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), family.entry_id):
+        dr.async_get(hass).async_remove_device(device.id)
+    getattr(frame, "_REPORTED_INTEGRATIONS", set()).clear()
+    caplog.clear()
+    # A debug record would keep its traceback, and the connection in it, open.
+    caplog.set_level("WARNING")
+    assert await hass.config_entries.async_reload(family.entry_id)
+    await hass.async_block_till_done()
+    assert len(_tree(hass, family)) == 4
+    assert [r.getMessage() for r in caplog.records if "device" in r.getMessage()
+            and ("deprecated" in r.getMessage() or "will stop working" in r.getMessage())] == []
+
+
+async def test_devices_made_the_older_way_are_kept(hass: Any, family: Any, monkeypatch: Any) -> None:
+    def everything() -> tuple[dict, dict]:
+        return _tree(hass, family), {e.unique_id: (e.entity_id, e.device_id)
+                                     for e in er.async_get(hass).entities.values()}
+
+    with monkeypatch.context() as older:
+        older.setattr("custom_components.openwrt_router.entity.DEVICES_BY_ID", False)
+        for device in dr.async_entries_for_config_entry(dr.async_get(hass), family.entry_id):
+            dr.async_get(hass).async_remove_device(device.id)
+        assert await hass.config_entries.async_reload(family.entry_id)
+        await hass.async_block_till_done()
+        before = everything()
+    assert await hass.config_entries.async_reload(family.entry_id)
+    await hass.async_block_till_done()
+    assert len(before[0]) == 4 and everything() == before

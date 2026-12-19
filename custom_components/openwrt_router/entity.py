@@ -4,27 +4,46 @@ from __future__ import annotations
 
 from typing import Any
 
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import mac12
 from .const import CONF_TRACK_ALL, CONF_TRACKED, DOMAIN
-from .coordinator import OpenWrtCoordinator
+from .coordinator import DEVICES_BY_ID, OpenWrtCoordinator
+
+
+def _node_fields(node: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "identifiers": {(DOMAIN, node["id"])},
+        "connections": {(CONNECTION_NETWORK_MAC, node["id"].lower())},
+        "manufacturer": "OpenWrt",
+        "model": node.get("model"),
+        "name": node["name"],
+        "sw_version": node.get("firmware"),
+        "configuration_url": f"http://{node['host']}",
+    }
+
+
+def register_main(coordinator: OpenWrtCoordinator) -> None:
+    """Register the main router first: every other device hangs from its device id."""
+    dr.async_get(coordinator.hass).async_get_or_create(
+        config_entry_id=coordinator.config_entry.entry_id, **_node_fields(coordinator.main)
+    )
+
+
+def _under_main(coordinator: OpenWrtCoordinator) -> dict[str, Any]:
+    """The field that hangs a device from the main router."""
+    main = coordinator.data["main"]
+    if not DEVICES_BY_ID:
+        return {"via_device": (DOMAIN, main)}
+    device = coordinator.device(main)
+    return {} if device is None else {"via_device_id": device.id}
 
 
 def node_device(coordinator: OpenWrtCoordinator, node: dict[str, Any]) -> DeviceInfo:
-    info = DeviceInfo(
-        identifiers={(DOMAIN, node["id"])},
-        connections={(CONNECTION_NETWORK_MAC, node["id"].lower())},
-        manufacturer="OpenWrt",
-        model=node.get("model"),
-        name=node["name"],
-        sw_version=node.get("firmware"),
-        configuration_url=f"http://{node['host']}",
-    )
-    if not node["is_main"]:
-        info["via_device"] = (DOMAIN, coordinator.data["main"])
-    return info
+    link = {} if node["is_main"] else _under_main(coordinator)
+    return DeviceInfo(**_node_fields(node), **link)
 
 
 def tracked_clients(coordinator: OpenWrtCoordinator) -> list[str]:
@@ -85,7 +104,7 @@ class ModemEntity(GlinetEntity):
             model=modem.get("name"),
             name=f"{node['name']} 5G",
             sw_version=modem.get("version"),
-            via_device=(DOMAIN, node["id"]),
+            **_under_main(coordinator),
         )
 
     @property
@@ -115,7 +134,7 @@ class ClientEntity(CoordinatorEntity[OpenWrtCoordinator]):
             identifiers={(DOMAIN, f"client_{self._mac}")},
             connections={(CONNECTION_NETWORK_MAC, colon)},
             name=name,
-            via_device=(DOMAIN, coordinator.data["main"]),
+            **_under_main(coordinator),
         )
 
     @property

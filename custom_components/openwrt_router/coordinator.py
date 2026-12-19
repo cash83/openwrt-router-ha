@@ -30,6 +30,10 @@ from .known import mark_new
 
 _LOGGER = logging.getLogger(__name__)
 
+# Since 2026.8 a device is looked up within its config entry and hung from another
+# by device id; the older ways stop working in 2027.8.
+DEVICES_BY_ID = hasattr(dr.DeviceRegistry, "async_get_device_by_identifier")
+
 
 class OpenWrtCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """One coordinator per network (main router plus its nodes)."""
@@ -64,6 +68,15 @@ class OpenWrtCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._follow_names(data)
         return data
 
+    def device(self, node_id: str) -> dr.DeviceEntry | None:
+        """The device registered for a node of this network."""
+        devices = dr.async_get(self.hass)
+        if DEVICES_BY_ID:
+            return devices.async_get_device_by_identifier(
+                (DOMAIN, node_id), self.config_entry.entry_id
+            )
+        return devices.async_get_device(identifiers={(DOMAIN, node_id)})
+
     def _follow_names(self, data: dict[str, Any]) -> None:
         """Carry a node's new name to its device and to the ids of its entities.
 
@@ -75,7 +88,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         entities = er.async_get(self.hass)
         for node_id, node in data["nodes"].items():
             name = node.get("name")
-            device = devices.async_get_device(identifiers={(DOMAIN, node_id)})
+            device = self.device(node_id)
             if not name or device is None or not device.name or device.name == name:
                 continue
             old, new = slugify(device.name), slugify(name)

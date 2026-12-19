@@ -41,6 +41,7 @@ from .const import (
     SERVICE_SET_BANDS,
 )
 from .coordinator import OpenWrtCoordinator
+from .entity import register_main
 from .passthrough import allowed
 
 _LOGGER = logging.getLogger(__name__)
@@ -117,6 +118,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 
+    register_main(coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await _async_setup_shared(hass)
     await _async_sync_panel(hass)
