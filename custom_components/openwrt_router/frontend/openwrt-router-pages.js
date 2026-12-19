@@ -69,6 +69,11 @@ button.plain.small{width:auto;min-height:38px;margin:0;padding:0 14px;font-size:
 #rmenu header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 #rmenu h2{flex:1;margin:0;font-size:20px}
 #rmenu h3{margin:20px 2px 6px;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--secondary-text-color)}
+#rmenu summary{display:flex;align-items:center;gap:8px;min-height:50px;padding:0 12px 0 2px;border-bottom:1px solid var(--divider-color);cursor:pointer;list-style:none}
+#rmenu summary::-webkit-details-marker{display:none}
+#rmenu summary h3{margin:0}
+#rmenu summary::after{content:"\203A";margin-left:auto;font-size:24px;line-height:1;color:var(--secondary-text-color);transform:rotate(90deg);transition:transform .15s}
+#rmenu details[open]>summary::after{transform:rotate(-90deg)}
 #rmenu nav button{display:flex;align-items:center;width:100%;min-height:48px;padding:0 12px;border:0;border-bottom:1px solid var(--divider-color);
   background:none;color:inherit;font:inherit;font-size:15px;text-align:left}
 #rmenu nav button::after{content:"\203A";margin-left:auto;font-size:22px;color:var(--secondary-text-color)}
@@ -88,6 +93,14 @@ select{width:100%;padding:14px;border:1px solid var(--divider-color);border-radi
 #pBody{flex:1;overflow:auto;padding:12px 12px calc(28px + env(safe-area-inset-bottom))}
 .pwrap{display:grid;gap:14px;max-width:720px;margin:0 auto}
 .sec{margin:6px 2px -6px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--secondary-text-color)}
+.psec{min-width:0}
+.psec>summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 16px;border-radius:18px;background:var(--card-background-color);
+  box-shadow:0 1px 3px rgba(0,0,0,.18);cursor:pointer;list-style:none}
+.psec>summary::-webkit-details-marker{display:none}
+.psec>summary .sec{margin:0;min-width:0;overflow-wrap:anywhere}
+.psec>summary::after{content:"\203A";margin-left:auto;font-size:24px;line-height:1;color:var(--secondary-text-color);transform:rotate(90deg);transition:transform .15s}
+.psec[open]>summary::after{transform:rotate(-90deg)}
+.psec[open]>summary{margin-bottom:10px}
 .pcard{padding:6px 16px;border-radius:18px;background:var(--card-background-color);box-shadow:0 1px 3px rgba(0,0,0,.18);min-width:0}
 .pcard.flat{padding:0;overflow:hidden}
 .pcard label{margin-top:10px}
@@ -216,7 +229,25 @@ pre.out{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 
 
   // ---- building blocks
 
-  const card = (title, ...kids) => [title ? h("h3", { class: "sec" }, title) : null, h("div", { class: "pcard" }, kids)];
+  const kept = (key) => { try { return localStorage.getItem("openwrtFold:" + key); } catch (error) { return null; } };
+  /** Let a <details> remember how the person left it. */
+  function remember(details, key) {
+    const state = kept(key);
+    if (state) details.open = state === "open";
+    details.kept = Boolean(state);
+    details.querySelector("summary").addEventListener("click", () => {
+      try { localStorage.setItem("openwrtFold:" + key, details.open ? "closed" : "open"); } catch (error) { /* not kept */ }
+    });
+    return details;
+  }
+  /** One group of links in a menu, folded until it is opened. */
+  const group = (title, ...kids) =>
+    remember(h("details", null, h("summary", null, h("h3", null, title)), kids), "menu:" + title);
+  /** A titled part of a page. `title` is text or a heading; counts in it do not change what is remembered. */
+  const fold = (title, name, ...kids) =>
+    remember(h("details", { class: "psec" }, h("summary", null, title.nodeType ? title : h("h3", { class: "sec" }, title)), kids),
+      "page:" + current + ":" + name.replace(/\(.*\)|^\d+ /g, "").trim());
+  const card = (title, ...kids) => (title ? [fold(title, title, h("div", { class: "pcard" }, kids))] : [h("div", { class: "pcard" }, kids)]);
   const rows = (pairs) => pairs.filter((p) => p && p[1] != null && p[1] !== "")
     .map(([key, value]) => h("div", { class: "kv" }, h("span", null, key), h("b", null, value)));
   const item = (title, sub, right, onclick, tone) =>
@@ -318,6 +349,8 @@ pre.out{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 
     try {
       await PAGES[current](ctx, out, () => mine === run);
       if (mine !== run) return;
+      const first = out.querySelector("details.psec");
+      if (first && !first.kept) first.open = true; // a page never opens empty
       body.textContent = "";
       body.append(out);
     } catch (error) {
@@ -696,7 +729,9 @@ pre.out{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 
     out.append(...card("Cerca e installa", search,
       h("div", { class: "duo2" }, button("Cerca nel catalogo", lookUp), button("Aggiorna catalogo", () => manage("Aggiorno il catalogo", ["update"]), "ghost")),
       found));
-    out.append(outputCard, count, h("div", { class: "pcard" }, mine),
+    const owned = fold(count, "Installati", h("div", { class: "pcard" }, mine));
+    search.addEventListener("input", () => { if (search.value.trim()) owned.open = true; });
+    out.append(outputCard, owned,
       note("Mentre scrivi, l'elenco qui sopra mostra i pacchetti già installati con quel nome. Tocca un pacchetto installato per rimuoverlo."));
   };
 
@@ -1069,7 +1104,7 @@ pre.out{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 
       buttons.forEach((b) => { b.disabled = false; });
     }, "ghost"));
     out.append(...card("Prova dal router", h("label", null, "Destinazione"), host, h("div", { class: "trio" }, buttons)));
-    out.append(...card("Risultato", output));
+    out.append(h("h3", { class: "sec" }, "Risultato"), ...card(null, output)); // always in sight
     out.append(note("Le prove partono dal router, non dal telefono: dicono se è la rete di casa a raggiungere la destinazione."));
   };
 
@@ -1153,13 +1188,12 @@ pre.out{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 
         onclick: () => { menuNode = node; paint(); } }, node.name)));
       if (!nodes.length) $("rNodes").append("Nessun router raggiungibile in questo momento.");
       $("rLinks").textContent = "";
-      GROUPS.forEach(([group, pages]) => {
-        $("rLinks").append(h("h3", null, group));
-        pages.forEach(([key, label]) => $("rLinks").append(h("button", { onclick: () => {
+      GROUPS.forEach(([name, pages]) => {
+        $("rLinks").append(group(name, pages.map(([key, label]) => h("button", { onclick: () => {
           if (!menuNode) return;
           $("rmenu").classList.remove("show");
           open(key, contextFor(menuNode));
-        } }, label)));
+        } }, label))));
       });
     };
     paint();
@@ -1168,5 +1202,5 @@ pre.out{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 
   $("rClose").addEventListener("click", () => $("rmenu").classList.remove("show"));
   $("rmenu").addEventListener("click", (event) => { if (event.target.id === "rmenu") $("rmenu").classList.remove("show"); });
 
-  window.RouterPages = { groups: GROUPS, open, close, back, toast, menu, hassContext };
+  window.RouterPages = { groups: GROUPS, open, close, back, toast, menu, hassContext, group, remember };
 })();

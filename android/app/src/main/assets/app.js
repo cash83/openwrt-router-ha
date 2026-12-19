@@ -577,6 +577,8 @@
       .then((reply) => reply.result);
   }
 
+  document.querySelectorAll("#drawer details[data-fold]").forEach((one) => window.RouterPages.remember(one, "menu:" + one.dataset.fold));
+
   let drawerNodes = [];
   let drawerNode = null;
 
@@ -594,10 +596,7 @@
     const links = $("dLinks");
     links.textContent = "";
     window.RouterPages.groups.forEach(([group, pages]) => {
-      const title = document.createElement("h3");
-      title.textContent = group;
-      links.appendChild(title);
-      pages.forEach(([key, label]) => {
+      const buttons = pages.map(([key, label]) => {
         const button = document.createElement("button");
         button.textContent = label;
         button.addEventListener("click", () => {
@@ -624,8 +623,9 @@
             action: (message) => hass.callWS(message).then((reply) => { if (panel && panel._load) panel._load(true); return reply; }),
           });
         });
-        links.appendChild(button);
+        return button;
       });
+      links.appendChild(window.RouterPages.group(group, buttons));
     });
     $("mUrl").textContent = connectedUrl || "—";
     $("mRemote").textContent = mode === "router"

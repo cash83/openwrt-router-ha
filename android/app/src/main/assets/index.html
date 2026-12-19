@@ -71,6 +71,11 @@ ol{margin:8px 0 0;padding-left:20px;font-size:13px;line-height:1.5;color:var(--s
 #drawer header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 #drawer h2{flex:1;margin:0;font-size:20px}
 #drawer h3{margin:20px 2px 6px;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--secondary-text-color)}
+#drawer summary{display:flex;align-items:center;gap:8px;min-height:50px;padding:0 12px 0 2px;border-bottom:1px solid var(--divider-color);cursor:pointer;list-style:none}
+#drawer summary::-webkit-details-marker{display:none}
+#drawer summary h3{margin:0}
+#drawer summary::after{content:"\203A";margin-left:auto;font-size:24px;line-height:1;color:var(--secondary-text-color);transform:rotate(90deg);transition:transform .15s}
+#drawer details[open]>summary::after{transform:rotate(-90deg)}
 #drawer nav button{display:flex;align-items:center;width:100%;min-height:48px;padding:0 12px;border:0;border-bottom:1px solid var(--divider-color);
   background:none;color:inherit;font:inherit;font-size:15px;text-align:left}
 #drawer nav button::after{content:"\203A";margin-left:auto;font-size:22px;color:var(--secondary-text-color)}
@@ -183,13 +188,14 @@ button.plain.small{width:auto;min-height:38px;margin:0;padding:0 14px;font-size:
   <h3>Router</h3>
   <div class="scrollx" id="dNodes"></div>
   <nav id="dLinks"></nav>
-  <h3>Collegamento</h3>
+  <details data-fold="Collegamento"><summary><h3>Collegamento</h3></summary>
   <dl><dt>Collegato a</dt><dd id="mUrl">—</dd><dt>Da fuori casa</dt><dd id="mRemote">—</dd><dt id="mVersionLabel">Home Assistant</dt><dd id="mVersion">—</dd><dt>App</dt><dd id="mApp">—</dd></dl>
   <button class="plain" id="mAdd" hidden>Aggiungi un altro router</button>
   <button class="plain" id="mEdit">Cambia collegamento</button>
   <button class="plain danger" id="mForget">Scollega questo telefono</button>
-  <h3>Avanzate</h3>
-  <nav><button id="dWeb">Interfaccia web del router</button></nav>
+  </details>
+  <details data-fold="Avanzate"><summary><h3>Avanzate</h3></summary>
+  <nav><button id="dWeb">Interfaccia web del router</button></nav></details>
   <p class="hint" id="dNote">Per password del router, backup e aggiornamento del firmware.</p>
 </aside></div>
 
