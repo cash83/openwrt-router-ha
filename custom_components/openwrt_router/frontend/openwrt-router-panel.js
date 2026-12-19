@@ -645,6 +645,13 @@ class OpenWrtRouterPanel extends HTMLElement {
   _renderServices() {
     const t = this.t, gl = this.data.glinet || {}, box = this.shadowRoot.getElementById("services");
     const links = gl.links || {}, accounts = gl.accounts || {};
+    // Signed in on the service's site: nothing is left to do in the sheet that led there.
+    const tied = this._linking && accounts[this._linking];
+    if (tied && ["connected", "approval"].includes(tied.state)) {
+      const name = SERVICES[this._linking] || this._linking;
+      this._close();
+      this._toast(`${name}: ${t.accountStates[tied.state]}`);
+    }
     const named = (label, note) => `<label>${esc(label)}${note ? `<small>${esc(note)}</small>` : ""}</label>`;
     const row = (label, note, data, on, more = "") => `<div class="field">${named(label, note)}${more}
         <button class="toggle small ${on ? "on" : ""}" ${data} data-value="${on ? "" : "1"}" aria-pressed="${!!on}"></button></div>`;
@@ -702,6 +709,7 @@ class OpenWrtRouterPanel extends HTMLElement {
         <div class="pair"><button class="btn ghost" data-do="close">${esc(t.cancel)}</button><button class="btn" data-do="zerotier-go">${esc(t.connect)}</button></div>`);
     }
     const asked = this._accountAsked = {};
+    this._linking = service;
     const show = (html) => this._accountAsked === asked && this._sheet(`<div class="grip"></div><h3>${esc(name)}</h3>${html}
       <button class="btn ghost" data-do="close">${esc(t.close)}</button>`);
     show(`<p>${esc(t.accountWait)}</p>`);
@@ -1090,6 +1098,7 @@ class OpenWrtRouterPanel extends HTMLElement {
 
   _close() {
     this._accountAsked = null;
+    this._linking = null;
     this._sheetMac = null;
     this._pending = null;
     this.shadowRoot.getElementById("veil").classList.remove("open");
