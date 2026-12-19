@@ -118,7 +118,15 @@ class Router:
             "tailscale.get_auth_url": {"auth_url": "https://login.tailscale.com/a/prova"},
             "zerotier.get_config": {"enabled": False, "id": "", "lan_enabled": True, "wan_enabled": False},
             "cloud.get_bind_url": {"url": "https://www.goodcloud.xyz/bind?device=prova", "rebind": True},
-            "dns.get_config": {"mode": "auto", "manual_enable": False},
+            "dns.get_config": {"mode": "auto", "manual_enable": False, "override_vpn": True, "rebind_protection": True},
+            "dns.get_info": [
+                {"provider": "cloudflare", "sup_proto": ["dot", "doh"], "server_list": [
+                    {"name": "cloudflare", "description": "No filter"}, {"name": "cloudflare-security"}]},
+                {"provider": "controld", "sup_proto": ["dot"], "server_list": [{"name": "p0"}]},
+                {"provider": "nextdns", "sup_proto": ["dot"]}, {"provider": "manual", "sup_proto": ["dot"]}],
+            "tailscale.get_exit_node_list": {"exit_node_list": [
+                {"ip": "100.64.0.9", "location": "casa-mare"},
+                {"ip": "100.64.0.10", "location": "Milan", "provider": "mullvad"}]},
             "vpn-client.get_tunnel": {"tunnels": [{"tunnel_id": 7, "name": "Casa", "enabled": False}]},
             "upgrade.check_firmware_online": {"current_version": "4.11.0", "version_new": "4.12.0"},
             "black_white_list.get_config": {"mode": "black", "black_mac": []},
@@ -338,6 +346,95 @@ def test_accounts_are_tied_on_the_service_s_own_page(router: Router) -> None:
     client.perform("zerotier", {"id": " 0123456789ABCDEF "})
     assert router.changes == [("zerotier.set_config", {
         "enabled": True, "id": "0123456789abcdef", "lan_enabled": True, "wan_enabled": False})]
+
+
+def test_the_dns_is_chosen_from_the_page(router: Router) -> None:
+    client = _client(router)
+    found = client.perform("settings", {"service": "dns"})
+    assert found["values"] == {"mode": "auto", "servers": [], "provider": "", "proto": "", "server": "",
+                               "force_dns": False, "rebind_protection": True}
+    assert [p["id"] for p in found["providers"]] == ["cloudflare", "controld"] and found["busy"] is None
+    assert found["providers"][0]["servers"][0] == {"name": "cloudflare", "about": "No filter"}
+
+    def choose(**values: Any) -> list[Any]:
+        router.changes.clear()
+        client.perform("configure", {"service": "dns", "values": values})
+        return [args for _name, args in router.changes]
+
+    kept = {"override_vpn": True, "manual_local_dns": False}
+    assert choose(**found["values"]) == []
+    assert choose(mode="manual", servers=[" 1.1.1.1", "", "2606:4700:4700::1111", "9.9.9.9#5353"]) == [
+        {"manual_enable": True, "mode": "manual", **kept,
+         "manual_list": ["1.1.1.1", "2606:4700:4700::1111", "9.9.9.9#5353"]}]
+    assert choose(mode="secure", provider="cloudflare", proto="doh", server="cloudflare-security") == [
+        {"manual_enable": True, "mode": "secure", **kept, "provider": "cloudflare", "proto": "doh",
+         "servers_list": ["cloudflare-security"]}]
+    assert choose(mode="secure", provider="controld", proto="dot", server="p0")[0]["controld_type"] == 1
+    assert choose(force_dns=True) == [{"rebind_protection": True, "force_dns": True}]
+    for wrong in (
+        {"mode": "manual"}, {"mode": "manual", "servers": ["1.1.1.300"]}, {"mode": "manual", "servers": ["casa"]},
+        {"mode": "manual", "servers": ["2606:4700:4700::1111"]}, {"mode": "manual", "servers": ["1.1.1.1"] * 5},
+        {"mode": "manual", "servers": ["1.1.1.1#0"]}, {"mode": "manual", "servers": "1.1.1.1"},
+        {"mode": "secure", "provider": "cloudflare", "proto": "doq", "server": "cloudflare"},
+        {"mode": "secure", "provider": "nextdns", "proto": "dot", "server": ""}, {"mode": "proxy"}, {"other": 1},
+    ):
+        with pytest.raises(glinet.GlinetError):
+            choose(**wrong)
+        assert router.changes == [], wrong
+
+
+def test_a_dns_chosen_elsewhere_is_left_alone(router: Router) -> None:
+    router.replies["dns.get_config"] = {"mode": "secure", "manual_enable": True, "provider": "nextdns", "proto": "doh"}
+    router.replies["adguardhome.get_config"] = {"enabled": True}
+    client = _client(router)
+    found = client.perform("settings", {"service": "dns"})
+    assert found["busy"] == "adguard" and found["values"]["provider"] == "nextdns"
+    client.perform("configure", {"service": "dns", "values": {**found["values"], "rebind_protection": True}})
+    assert router.changes == [("dns.set_config", {"rebind_protection": True, "force_dns": False})]
+    with pytest.raises(glinet.GlinetError):
+        client.perform("configure", {"service": "dns", "values": {"mode": "auto"}})
+
+
+def test_services_that_are_on_are_adjusted_from_the_page(router: Router) -> None:
+    client = _client(router)
+    for service in ("adguard", "zerotier", "tor", "casa"):  # the first two are off
+        with pytest.raises(glinet.GlinetError):
+            client.perform("settings", {"service": service})
+    router.replies["adguardhome.get_config"]["enabled"] = True
+    router.replies["zerotier.get_config"].update(enabled=True, id="0123456789abcdef")
+    router.replies["tailscale.get_config"]["lan_ip"] = "192.168.1.0/24"
+
+    def choose(service: str, **values: Any) -> list[Any]:
+        router.changes.clear()
+        client.perform("configure", {"service": service, "values": values})
+        return router.changes[:]
+
+    assert client.perform("settings", {"service": "adguard"}) == {
+        "values": {"dns_enabled": True, "override_vpn": False}}
+    assert choose("adguard", dns_enabled=True) == []
+    assert choose("adguard", dns_enabled=False) == [
+        ("adguardhome.set_config", {"enabled": True, "dns_enabled": False, "override_vpn": False})]
+    assert choose("zerotier", wan_enabled=True) == [("zerotier.set_config", {
+        "enabled": True, "id": "0123456789abcdef", "lan_enabled": True, "wan_enabled": True})]
+    with pytest.raises(glinet.GlinetError):
+        choose("zerotier", id="")
+
+    found = client.perform("settings", {"service": "tailscale"})
+    off = {"lan_enabled": True, "wan_enabled": False, "masq": False, "run_exit_node": False, "exit_node_ip": ""}
+    assert found["values"] == off and found["lan"] == "192.168.1.0/24"
+    assert found["nodes"][0] == {"ip": "100.64.0.9", "name": "casa-mare", "provider": None}
+    assert choose("tailscale", run_exit_node=True) == [
+        ("tailscale.set_config", {"enabled": True, **off, "run_exit_node": True})]
+    assert choose("tailscale", exit_node_ip="100.64.0.9")[0][1]["exit_node_ip"] == "100.64.0.9"
+    assert choose("tailscale", exit_node_ip="100.64.0.10", masq=True)[0][1]["masq"] is True
+    for wrong in (
+        {"exit_node_ip": "100.64.0.99"}, {"exit_node_ip": "100.64.0.10"},
+        {"exit_node_ip": "100.64.0.9", "lan_enabled": False}, {"exit_node_ip": "100.64.0.9", "run_exit_node": True},
+        {"lan_enabled": "1"}, {"enabled": False},
+    ):
+        with pytest.raises(glinet.GlinetError):
+            choose("tailscale", **wrong)
+        assert router.changes == [], wrong
 
 
 def test_an_expired_session_is_opened_again_once(router: Router) -> None:

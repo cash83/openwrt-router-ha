@@ -55,6 +55,22 @@ COMMANDS: list[tuple[str, dict[str, Any]]] = [
     ("remove_plugin", {"name": "htop"}), ("remove_plugin", {"name": "base-files"}), ("refresh_plugins", {}),
     ("account", {"service": "tailscale"}), ("account", {"service": "goodcloud"}), ("account", {"service": "tor"}),
     ("zerotier", {"id": "0123456789ABCDEF"}), ("zerotier", {"id": "casa"}),
+    *(("settings", {"service": s}) for s in ("dns", "tailscale", "adguard", "casa")),
+    *(("configure", {"service": "dns", "values": v}) for v in (
+        {"mode": "auto"}, {"force_dns": True}, {"mode": "manual"}, {"other": 1}, {"mode": "proxy"},
+        {"mode": "manual", "servers": [" 1.1.1.1", "", "2606:4700:4700::1111", "9.9.9.9#53"]},
+        *({"mode": "manual", "servers": s} for s in (
+            ["1.1.1.300"], ["casa"], ["01.1.1.1"], ["1.1.1"], ["::1"], ["1.1.1.1", "1::2::3"], ["1.1.1.1#"],
+            ["1.1.1.1#70000"], ["1.1.1.1"] * 5, ["1.1.1.1", "fe80::1%1"], "1.1.1.1", ["1.1.1.1", "::ffff:8.8.8.8"])),
+        {"mode": "secure", "provider": "cloudflare", "proto": "doh", "server": "cloudflare"},
+        {"mode": "secure", "provider": "controld", "proto": "dot", "server": "p0"},
+        {"mode": "secure", "provider": "cloudflare", "proto": "doq", "server": "cloudflare"},
+        {"mode": "secure", "provider": "nextdns", "proto": "dot", "server": ""})),
+    *(("configure", {"service": "tailscale", "values": v}) for v in (
+        {"lan_enabled": True}, {"run_exit_node": True}, {"exit_node_ip": "100.64.0.9"}, {"exit_node_ip": "100.64.0.99"},
+        {"exit_node_ip": "100.64.0.10"}, {"exit_node_ip": "100.64.0.10", "masq": True}, {"lan_enabled": "1"},
+        {"exit_node_ip": "100.64.0.9", "run_exit_node": True}, {"enabled": False})),
+    ("configure", {"service": "zerotier", "values": {"lan_enabled": True}}),
     ("constructor", {}),
 ]
 RADIO: list[tuple[str, Any]] = [
@@ -120,7 +136,8 @@ def test_the_app_and_the_integration_agree(router: Router, monkeypatch: Any) -> 
     assert {"down", "up", "used_down", "limit_down", "blocked", "name"} <= set(ours)
     assert [o == "ok" for o in said["outcomes"]] == outcomes, said["outcomes"]
     assert router.changes == expected
-    assert said["addresses"] == [client.glinet.account_page(s) for s in ("tailscale", "goodcloud")]
+    assert said["addresses"] == [*(client.glinet.account_page(s) for s in ("tailscale", "goodcloud")),
+                                 *(client.glinet.settings(s) for s in ("dns", "tailscale"))]
 
 
 def test_a_wrong_password_leaves_the_rest_of_the_app_working(router: Router) -> None:  # noqa: F811

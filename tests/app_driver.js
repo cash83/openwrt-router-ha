@@ -63,7 +63,7 @@ async function many(routers, commands) {
     try {
       const { result } = await router.handle(command);
       outcomes.push("ok");
-      if (command.action === "account") addresses.push(result);
+      if (["account", "settings"].includes(command.action)) addresses.push(result);
     } catch (error) { outcomes.push("refused: " + error.message); }
   }
   process.stdout.write(JSON.stringify({ accepted, glinet: Boolean(router.glinet), data: reply.networks[0].data, outcomes, addresses }));

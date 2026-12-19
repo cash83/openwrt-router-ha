@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import ipaddress
 import json
 import logging
 import os
@@ -75,6 +76,16 @@ TAILSCALE = {1: "login", 2: "approval", 3: "connected", 4: "connecting"}
 TAILSCALE_PAGE = "https://login.tailscale.com/admin/machines"
 ZEROTIER_PAGE = "https://my.zerotier.com/"
 ADGUARD_PORT = 3000
+# What can be chosen for services that are on; DNS has rules of its own.
+OPTIONS: dict[str, dict[str, Any]] = {
+    "adguard": {"dns_enabled": False, "override_vpn": False},
+    "tailscale": {"lan_enabled": False, "wan_enabled": False, "masq": False,
+                  "run_exit_node": False, "exit_node_ip": ""},
+    "zerotier": {"id": "", "lan_enabled": False, "wan_enabled": False},
+}
+# The parts of the DNS choice that matter in each mode.
+DNS_MODES = {"auto": (), "manual": ("servers",), "secure": ("provider", "proto", "server")}
+DNS_SERVERS = 4
 
 ONE_SMS, READ_SMS, RECEIVED_SMS = 10, 1, 12
 ALL_PLUGINS = 4
@@ -277,6 +288,19 @@ def web(address: Any) -> str | None:
     """An address a browser can be sent to, or nothing."""
     text = str(address or "").strip()
     return text if re.match(r"https?://[^\s/]", text) else None
+
+
+def dns_server(text: str) -> int:
+    """The IP version of a DNS server written as `address` or `address#port`."""
+    address, mark, port = text.partition("#")
+    try:
+        if mark and not (port.isascii() and port.isdigit() and 1 <= int(port) <= 65535):
+            raise ValueError(port)
+        if "%" in address:
+            raise ValueError(address)
+        return ipaddress.ip_address(address).version
+    except ValueError as err:
+        raise GlinetError(f"{text} is not the address of a DNS server") from err
 
 
 def cell_label(cell: dict[str, Any]) -> str | None:
@@ -1006,10 +1030,129 @@ class GlinetApi:
             raise GlinetError("the router gave no address yet: try again in a moment")
         return address
 
-    def join_zerotier(self, network: str) -> None:
-        network = str(network).strip().lower()
+    def settings(self, service: str) -> dict[str, Any]:
+        """What the person can choose for this service, and what is chosen now."""
+        if service == "dns":
+            return self._dns_settings()
+        if service not in OPTIONS:
+            raise GlinetError(f"{service} has no settings here")
+        config = self.call(SERVICES[service][0], "get_config") or {}
+        if not config.get(SERVICES[service][1]):
+            raise GlinetError(f"turn {service} on first")
+        found: dict[str, Any] = {"values": {
+            key: type(default)(config.get(key) or default) for key, default in OPTIONS[service].items()}}
+        if service == "tailscale":
+            nodes = (self.read("tailscale", "get_exit_node_list", timeout=SLOW) or {}).get("exit_node_list")
+            found["lan"] = config.get("lan_ip") or None
+            found["nodes"] = [
+                {"ip": str(n["ip"]), "name": n.get("location") or None, "provider": n.get("provider") or None}
+                for n in nodes or [] if n.get("ip")]
+        return found
+
+    def _dns_settings(self) -> dict[str, Any]:
+        config = self.call("dns", "get_config") or {}
+        providers = self.read("dns", "get_info", every=3600, timeout=SLOW)
+        busy = None
+        for name in ("adguard", "tor"):
+            service, field, _along = SERVICES[name]
+            if (self.read(service, "get_config", every=120) or {}).get(field) is True:
+                busy = busy or name
+        by_hand = config.get("provider") == "manual"
+        return {
+            "values": {
+                "mode": str(config.get("mode") or "auto") if config.get("manual_enable", True) else "auto",
+                "servers": [str(s) for s in config.get("manual_list") or []],
+                "provider": config.get("provider") or "",
+                "proto": config.get("proto_manual" if by_hand else "proto") or "",
+                "server": str((config.get("servers_list") or [""])[0]),
+                "force_dns": bool(config.get("force_dns")),
+                "rebind_protection": bool(config.get("rebind_protection")),
+            },
+            # Those asking for an account or an address of one's own stay in the router's panel.
+            "providers": [
+                {"id": str(p["provider"]), "protocols": [str(x) for x in p.get("sup_proto") or []],
+                 "servers": [{"name": str(s["name"]), "about": s.get("description") or None}
+                             for s in p.get("server_list") or [] if s.get("name")]}
+                for p in (providers if isinstance(providers, list) else [])
+                if p.get("provider") not in (None, "manual", "nextdns") and p.get("sup_proto") and p.get("server_list")
+            ],
+            "busy": busy,
+        }
+
+    def configure(self, service: str, values: dict[str, Any]) -> None:
+        """Change what differs from now, and leave the rest of the service as it is."""
+        found = self.settings(service)
+        now = found["values"]
+        if not isinstance(values, dict) or not set(values) <= set(now):
+            raise GlinetError(f"unknown setting for {service}")
+        want = {**now, **values}
+        for key, value in now.items():
+            if type(want[key]) is not type(value):
+                raise GlinetError(f"{key} is not what it should be")
+        if service == "dns":
+            self._configure_dns(found, want)
+        elif want != now:
+            if service == "tailscale":
+                self._check_exit_node(found, want)
+            if service == "zerotier":
+                want["id"] = self._network_id(want["id"])
+            name, field, _along = SERVICES[service]
+            self.call(name, "set_config", {field: True, **want}, timeout=60)
+            self._changed(name)
+
+    @staticmethod
+    def _check_exit_node(found: dict[str, Any], want: dict[str, Any]) -> None:
+        """Refuse what would leave everyone behind the router without the internet."""
+        chosen = want["exit_node_ip"]
+        if not chosen:
+            return
+        node = next((n for n in found["nodes"] if n["ip"] == chosen), None)
+        if node is None and chosen != found["values"]["exit_node_ip"]:
+            raise GlinetError("this exit node is not there any more")
+        if want["run_exit_node"]:
+            raise GlinetError("the router cannot be an exit node while it uses another one")
+        if not want["masq"] and (not want["lan_enabled"] or (node or {}).get("provider") == "mullvad"):
+            raise GlinetError("with an exit node, IP masquerading has to be on or the devices lose the internet")
+
+    def _configure_dns(self, found: dict[str, Any], want: dict[str, Any]) -> None:
+        now, mode = found["values"], want["mode"]
+        if mode != now["mode"] or any(want[key] != now[key] for key in DNS_MODES.get(mode, ())):
+            if found["busy"]:
+                raise GlinetError(f"{found['busy']} is on and answers for names: turn it off first")
+            if mode not in DNS_MODES:
+                raise GlinetError(f"unknown DNS mode {mode}")
+            config = self.call("dns", "get_config") or {}
+            form: dict[str, Any] = {
+                "manual_enable": mode != "auto", "mode": mode, "override_vpn": bool(config.get("override_vpn")),
+                "manual_local_dns": bool(config.get("manual_local_dns"))}
+            if mode == "manual":
+                servers = [s for s in (str(s).strip() for s in want["servers"]) if s]
+                if 4 not in [dns_server(s) for s in servers] or len(servers) > DNS_SERVERS:
+                    raise GlinetError(f"give one to {DNS_SERVERS} DNS servers, at least one of them IPv4")
+                form["manual_list"] = servers
+            elif mode == "secure":
+                provider = next((p for p in found["providers"] if p["id"] == want["provider"]), None)
+                if (provider is None or want["proto"] not in provider["protocols"]
+                        or want["server"] not in [s["name"] for s in provider["servers"]]):
+                    raise GlinetError("this encrypted DNS is not among the router's own")
+                form.update(provider=want["provider"], proto=want["proto"], servers_list=[want["server"]])
+                if want["provider"] == "controld":
+                    form["controld_type"] = 1  # the free plan, the one without an account
+            self.call("dns", "set_config", form, timeout=SLOW)
+        options = {key: want[key] for key in ("rebind_protection", "force_dns")}
+        if any(now[key] != value for key, value in options.items()):
+            self.call("dns", "set_config", options, timeout=SLOW)
+        self._changed("dns")
+
+    @staticmethod
+    def _network_id(text: Any) -> str:
+        network = str(text).strip().lower()
         if not re.fullmatch(r"[0-9a-f]{16}", network):
             raise GlinetError("a ZeroTier network ID is 16 characters, 0-9 and a-f")
+        return network
+
+    def join_zerotier(self, network: str) -> None:
+        network = self._network_id(network)
         config = self.call("zerotier", "get_config") or {}
         self.call("zerotier", "set_config", {
             "enabled": True, "id": network, "lan_enabled": bool(config.get("lan_enabled")),
@@ -1089,7 +1232,7 @@ class GlinetApi:
     # ---------------------------------------------------------- by name
 
     def perform(self, action: str, args: dict[str, Any]) -> Any:
-        """One change, the list of packages or an address, for the sidebar page or the app."""
+        """One change, or something to read before one, for the sidebar page or the app."""
         on = bool(args.get("enabled"))
         if action == "cellular":
             self.set_cellular(on)
@@ -1111,6 +1254,10 @@ class GlinetApi:
             return self.account_page(str(args["service"]))
         elif action == "zerotier":
             self.join_zerotier(args["id"])
+        elif action == "settings":
+            return self.settings(str(args["service"]))
+        elif action == "configure":
+            self.configure(str(args["service"]), args["values"])
         elif action == "tunnel":
             self.set_tunnel(args["id"], on)
         elif action == "guest":

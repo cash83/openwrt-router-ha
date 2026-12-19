@@ -51,6 +51,23 @@ const TEXT = {
     accountStates: { login: "Da collegare al tuo account", approval: "Da approvare nella pagina di Tailscale", connecting: "Si sta collegando…", connected: "Collegato" },
     accountWait: "Chiedo il collegamento al router. Può volerci mezzo minuto…", accountOpen: "Apri la pagina di accesso",
     accountText: "Entra con il tuo account {name} e conferma il router, poi torna qui. Il collegamento vale solo per questo router: non darlo ad altri.",
+    adjust: "Regola {name}", adjustWait: "Leggo le regolazioni dal router…",
+    dnsMode: "Tipo", dnsModesShort: { auto: "Automatico (operatore)", manual: "Scelto a mano", secure: "Cifrato" },
+    dnsProvider: "Gestore", dnsProto: "Cifratura", dnsServer: "Server", dnsAddress: "Indirizzo {n}", dnsOptional: "facoltativo",
+    dnsForce: "Vale per tutti i dispositivi", dnsForceNote: "Anche per quelli con un DNS scelto da loro, se non è cifrato",
+    dnsRebind: "Protezione dal DNS rebinding", dnsRebindNote: "Spegnila se un indirizzo di casa non si apre più",
+    dnsBack: "Se dopo Internet non si apre, rimetti Automatico.", dnsBusy: "{name} è acceso e risponde lui: per cambiare DNS, prima spegnilo.",
+    dnsBad: "Scrivi almeno un indirizzo IPv4, per esempio 1.1.1.1.",
+    adguardOpen: "Apri AdGuard Home", adguardNote: "Filtri, elenchi e blocchi si scelgono nel suo pannello.",
+    adguardClients: "Riceve lui le richieste dei dispositivi", adguardClientsNote: "Le regole VPN basate sui nomi dei siti smettono di funzionare",
+    adguardVpn: "Vale anche per la VPN",
+    netLan: "Accesso alla rete di questo router", netWan: "Accesso alla rete a monte", tailscaleApprove: "Poi approvalo nella pagina di Tailscale",
+    tailscaleMasq: "Mascheramento IP", tailscaleMasqNote: "I dispositivi di casa escono su Tailscale con l'indirizzo del router",
+    tailscaleRun: "Questo router fa da uscita", tailscaleRunNote: "Gli altri tuoi dispositivi possono navigare da qui",
+    tailscaleExit: "Naviga attraverso", tailscaleNoExit: "Nessuno: Internet di questo router",
+    tailscaleNeedMasq: "Per navigare attraverso un altro dispositivo accendi il Mascheramento IP, altrimenti la casa resta senza Internet.",
+    askExit: "Tutta la navigazione di casa passerà da {name}. Se quel dispositivo si spegne, la casa resta senza Internet.",
+    askRun: "Gli altri dispositivi del tuo Tailscale potranno navigare da qui, consumando i dati della SIM.",
     zerotierNeed: "Serve l'ID della tua rete", zerotierText: "Lo trovi sul sito di ZeroTier, dove crei la rete. Dopo aver collegato il router, autorizzalo lì.", zerotierId: "ID della rete, 16 caratteri", zerotierSite: "Apri il sito di ZeroTier", badZerotier: "L'ID della rete ha 16 caratteri: cifre e lettere dalla A alla F.",
   },
   en: {
@@ -100,6 +117,23 @@ const TEXT = {
     accountStates: { login: "Not tied to your account yet", approval: "Waiting for approval on Tailscale's page", connecting: "Connecting…", connected: "Connected" },
     accountWait: "Asking the router for the link. It can take half a minute…", accountOpen: "Open the sign-in page",
     accountText: "Sign in with your {name} account and confirm the router, then come back here. The link is for this router only: do not share it.",
+    adjust: "Adjust {name}", adjustWait: "Reading the settings from the router…",
+    dnsMode: "Type", dnsModesShort: { auto: "Automatic (provider)", manual: "Chosen by hand", secure: "Encrypted" },
+    dnsProvider: "Provider", dnsProto: "Encryption", dnsServer: "Server", dnsAddress: "Address {n}", dnsOptional: "optional",
+    dnsForce: "Applies to every device", dnsForceNote: "Also those with a DNS of their own, unless it is encrypted",
+    dnsRebind: "DNS rebinding protection", dnsRebindNote: "Turn it off if an address at home no longer opens",
+    dnsBack: "If the internet stops opening, go back to Automatic.", dnsBusy: "{name} is on and answers instead: turn it off first to change the DNS.",
+    dnsBad: "Give at least one IPv4 address, such as 1.1.1.1.",
+    adguardOpen: "Open AdGuard Home", adguardNote: "Filters, lists and blocks are chosen in its own panel.",
+    adguardClients: "Devices ask it directly", adguardClientsNote: "VPN rules based on site names stop working",
+    adguardVpn: "Applies to the VPN too",
+    netLan: "Access to this router's network", netWan: "Access to the network above it", tailscaleApprove: "Then approve it on Tailscale's page",
+    tailscaleMasq: "IP masquerading", tailscaleMasqNote: "Devices at home go out on Tailscale with the router's address",
+    tailscaleRun: "This router is an exit node", tailscaleRunNote: "Your other devices can reach the internet from here",
+    tailscaleExit: "Reach the internet through", tailscaleNoExit: "Nobody: this router's own",
+    tailscaleNeedMasq: "To go through another device turn IP masquerading on, or everyone at home loses the internet.",
+    askExit: "Everything at home will reach the internet through {name}. If that device goes off, home loses the internet.",
+    askRun: "Other devices on your Tailscale will be able to reach the internet from here, using the SIM's data.",
     zerotierNeed: "Needs the ID of your network", zerotierText: "You find it on ZeroTier's site, where you create the network. Once the router has joined, authorise it there.", zerotierId: "Network ID, 16 characters", zerotierSite: "Open ZeroTier's site", badZerotier: "A network ID is 16 characters: digits and letters from A to F.",
   },
 };
@@ -145,6 +179,11 @@ const ZEROTIER_PAGE = "https://my.zerotier.com/";
 /** An address a browser can be sent to, or nothing. */
 const web = (url) => (/^https?:\/\/[^\s/]/.test(url || "") ? url : null);
 const SERVICES = { adguard: "AdGuard Home", tor: "Tor", tailscale: "Tailscale", zerotier: "ZeroTier", ddns: "DDNS", upnp: "UPnP", goodcloud: "GoodCloud", goodpas: "GoodPAS", wireguard_server: "WireGuard server" };
+/** Services with something to choose here once they are on. */
+const ADJUSTABLE = ["adguard", "tailscale", "zerotier"];
+const DNS_NAMES = { controld: "Control D", quad9: "Quad9", cleanbrowsing: "CleanBrowsing", nextdns: "NextDNS", cloudflare: "Cloudflare", adguard_dns: "AdGuard DNS", google_dns: "Google DNS", opendns: "OpenDNS" };
+const DNS_PROTOCOLS = { dot: "DNS over TLS", doh: "DNS over HTTPS", doq: "DNS over QUIC", odoh: "Oblivious DoH", dnscrypt: "DNSCrypt" };
+const DNS_KNOWN = { Cloudflare: ["1.1.1.1", "1.0.0.1"], Google: ["8.8.8.8", "8.8.4.4"], Quad9: ["9.9.9.9", "149.112.112.112"], AdGuard: ["94.140.14.14", "94.140.15.15"] };
 const SHARES = { samba: "Samba", webdav: "WebDAV" };
 
 const rate = (mbit) => {
@@ -295,9 +334,12 @@ main.silent>:not(#networks):not(#hero){display:none}
 .btn.danger{background:var(--low)}
 .btn.ghost.danger{background:none;border-color:var(--low);color:var(--low)}
 .mini{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:none;color:var(--accent);font:inherit;font-size:13px;text-decoration:none;cursor:pointer}
+.mini.gear{width:36px;padding:0;border-radius:50%}
+.field input[type=text]{width:58%;height:38px;padding:0 10px;border-radius:10px;font-size:14px}
+.toggle:disabled,select:disabled{opacity:.45;cursor:default}
 a.btn{box-sizing:border-box;text-decoration:none}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));z-index:30;transform:translate(-50%,120px);
+.toast{position:fixed;left:50%;box-sizing:border-box;width:max-content;bottom:calc(22px + env(safe-area-inset-bottom));z-index:30;transform:translate(-50%,120px);
   max-width:92vw;padding:12px 18px;border-radius:99px;background:#222;color:#fff;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.4);transition:transform .2s}
 .toast.show{transform:translate(-50%,0)}
 .toast.bad{background:var(--low)}
@@ -609,14 +651,16 @@ class OpenWrtRouterPanel extends HTMLElement {
     const update = gl.update && gl.update.latest && gl.update.latest !== gl.update.installed
       ? `<div class="sub">${esc(t.newFirmware.replace("{version}", gl.update.latest))}</div>` : "";
     const ask = (key, label) => `<button class="mini" data-do="account" data-service="${esc(key)}">${esc(label)}</button>`;
+    const gear = (key, label) => `<button class="mini gear" data-do="adjust" data-service="${esc(key)}" aria-label="${esc(t.adjust.replace("{name}", label))}" title="${esc(t.adjust.replace("{name}", label))}">${svg("tune", 18)}</button>`;
     const note = (key) => {
       const account = accounts[key];
       if (account) return [t.accountStates[account.state], account.address].filter(Boolean).join(" · ");
       return key === "ddns" && links.ddns ? links.ddns.replace("https://", "") : "";
     };
     const beside = (key) => {
-      if ((accounts[key] || {}).state === "login") return ask(key, t.connect);
-      return web(links[key]) ? `<a class="mini" href="${esc(links[key])}" target="_blank" rel="noopener noreferrer">${esc(key === "adguard" ? t.settings : t.open)}</a>` : "";
+      const adjust = gl.services[key] && ADJUSTABLE.includes(key) ? gear(key, SERVICES[key]) : "";
+      if ((accounts[key] || {}).state === "login") return adjust + ask(key, t.connect);
+      return adjust + (web(links[key]) ? `<a class="mini" href="${esc(links[key])}" target="_blank" rel="noopener noreferrer">${esc(t.open)}</a>` : "");
     };
     const rows = Object.entries(gl.services || {}).map(([key, on]) => row(
       key.startsWith("nas_") ? `${t.storage} ${SHARES[key.slice(4)] || key.slice(4).toUpperCase()}` : SERVICES[key] || key,
@@ -640,7 +684,7 @@ class OpenWrtRouterPanel extends HTMLElement {
       rows.push(`<button class="btn ghost" data-do="plugins">${esc(t.plugins)} · ${esc(
         t.pluginCount.replace("{installed}", gl.plugins.installed).replace("{updates}", gl.plugins.updates))}</button>`);
     }
-    if (gl.dns) rows.unshift(`<div class="field">${named(t.dns, t.dnsModes[gl.dns] || gl.dns)}</div>`);
+    if (gl.dns) rows.unshift(`<div class="field">${named(t.dns, t.dnsModes[gl.dns] || gl.dns)}${gear("dns", t.dns)}</div>`);
     if (web(links.panel)) rows.push(`<a class="btn ghost" href="${esc(links.panel)}" target="_blank" rel="noopener noreferrer">${esc(t.routerPanel)}</a>`);
     this.shadowRoot.getElementById("servicesTitle").hidden = box.hidden = !rows.length && !update;
     box.innerHTML = update + rows.join("");
@@ -670,6 +714,120 @@ class OpenWrtRouterPanel extends HTMLElement {
       show(`<p>${esc(t.failed + (error.message || error))}</p>`);
     }
     return undefined;
+  }
+
+  /** What can be chosen for a service, read from the router when asked for. */
+  async _openSettings(service) {
+    const t = this.t, net = this.net, name = SERVICES[service] || t.dns;
+    this._sheetMac = null;
+    this._pending = null;
+    const asked = this._accountAsked = {};
+    const show = (text) => this._sheet(`<div class="grip"></div><h3>${esc(name)}</h3><p>${esc(text)}</p>
+      <button class="btn ghost" data-do="close">${esc(t.close)}</button>`);
+    show(t.adjustWait);
+    try {
+      const reply = await this._hass.callWS({ entry_id: net && net.entry_id, ...this._gl("settings", { service }) });
+      if (this._accountAsked !== asked) return;
+      this._form = { service, name, found: reply.result, values: { ...reply.result.values } };
+      this._renderSettings();
+    } catch (error) {
+      if (this._accountAsked === asked) show(t.failed + (error.message || error));
+    }
+  }
+
+  _renderSettings() {
+    const t = this.t, { service, name, found, values } = this._form;
+    const label = (text, note) => `<label>${esc(text)}${note ? `<small>${esc(note)}</small>` : ""}</label>`;
+    const toggle = (key, text, note, off = false) => `<div class="field">${label(text, note)}
+      <button class="toggle small ${values[key] ? "on" : ""}" data-do="option" data-key="${key}" aria-label="${esc(text)}" aria-pressed="${!!values[key]}" ${off ? "disabled" : ""}></button></div>`;
+    const choice = (key, text, options, off = false) => `<div class="field">${label(text)}<select data-option="${key}" aria-label="${esc(text)}" ${off ? "disabled" : ""}>${
+      options.map(([value, shown]) => `<option value="${esc(value)}" ${value === values[key] ? "selected" : ""}>${esc(shown)}</option>`).join("")}</select></div>`;
+    const parts = [];
+    if (service === "dns") {
+      const off = Boolean(found.busy);
+      const modes = Object.entries(t.dnsModesShort).filter(([mode]) => mode !== "secure" || found.providers.length || values.mode === "secure");
+      if (!modes.some(([mode]) => mode === values.mode)) modes.push([values.mode, t.dnsModes[values.mode] || values.mode]);
+      if (off) parts.push(`<p>${esc(t.dnsBusy.replace("{name}", SERVICES[found.busy] || found.busy))}</p>`);
+      parts.push(choice("mode", t.dnsMode, modes, off));
+      if (values.mode === "manual" && !off) {
+        parts.push(`<div class="chips">${Object.entries(DNS_KNOWN).map(([who, servers]) =>
+          `<button class="chip ${servers.join() === values.servers.filter(Boolean).join() ? "on" : ""}" data-do="dns-known" data-name="${who}">${who}</button>`).join("")}</div>`);
+        for (let i = 0; i < Math.max(2, values.servers.length); i += 1) {
+          const text = t.dnsAddress.replace("{n}", i + 1);
+          parts.push(`<div class="field">${label(text)}<input type="text" data-server="${i}" value="${esc(values.servers[i] || "")}" placeholder="${i ? esc(t.dnsOptional) : "1.1.1.1"}" aria-label="${esc(text)}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`);
+        }
+      }
+      if (values.mode === "secure" && !off) {
+        const provider = found.providers.find((p) => p.id === values.provider);
+        const listed = (list, value, shown) => (list.includes(value) ? list : [value, ...list]).map((v) => [v, shown(v)]);
+        parts.push(choice("provider", t.dnsProvider, listed(found.providers.map((p) => p.id), values.provider, (id) => DNS_NAMES[id] || (id === "manual" ? t.dnsModes.manual : id))));
+        if (provider) {
+          parts.push(choice("proto", t.dnsProto, provider.protocols.map((p) => [p, DNS_PROTOCOLS[p] || p])));
+          parts.push(choice("server", t.dnsServer, provider.servers.map((s) => [s.name, s.about ? `${s.name} · ${s.about}` : s.name])));
+        }
+      }
+      parts.push(toggle("force_dns", t.dnsForce, t.dnsForceNote), toggle("rebind_protection", t.dnsRebind, t.dnsRebindNote));
+      if (values.mode !== "auto" && !off) parts.push(`<p>${esc(t.dnsBack)}</p>`);
+    } else if (service === "adguard") {
+      const page = web(((this.data.glinet || {}).links || {}).adguard);
+      parts.push(`<p>${esc(t.adguardNote)}</p>`);
+      if (page) parts.push(`<a class="btn ghost" href="${esc(page)}" target="_blank" rel="noopener noreferrer">${esc(t.adguardOpen)}</a>`);
+      parts.push(toggle("dns_enabled", t.adguardClients, t.adguardClientsNote), toggle("override_vpn", t.adguardVpn));
+    } else if (service === "tailscale") {
+      const nodes = found.nodes.map((n) => [n.ip, n.name ? `${n.name} · ${n.ip}` : n.ip]);
+      if (values.exit_node_ip && !nodes.some(([ip]) => ip === values.exit_node_ip)) nodes.unshift([values.exit_node_ip, values.exit_node_ip]);
+      parts.push(toggle("lan_enabled", t.netLan, [found.lan, t.tailscaleApprove].filter(Boolean).join(" · ")),
+        toggle("wan_enabled", t.netWan, t.tailscaleApprove),
+        toggle("masq", t.tailscaleMasq, t.tailscaleMasqNote),
+        toggle("run_exit_node", t.tailscaleRun, t.tailscaleRunNote, Boolean(values.exit_node_ip)));
+      if (nodes.length) parts.push(choice("exit_node_ip", t.tailscaleExit, [["", t.tailscaleNoExit], ...nodes]));
+    } else {
+      parts.push(`<div class="field">${label(t.zerotierId)}<input type="text" data-option="id" value="${esc(values.id)}" maxlength="16" aria-label="${esc(t.zerotierId)}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`,
+        toggle("lan_enabled", t.netLan), toggle("wan_enabled", t.netWan));
+    }
+    this._sheet(`<div class="grip"></div><h3>${esc(name)}</h3>${parts.join("")}
+      <div class="pair"><button class="btn ghost" data-do="close">${esc(t.cancel)}</button><button class="btn" data-do="settings-go">${esc(t.save)}</button></div>`);
+  }
+
+  /** Keep what was typed, before the sheet is drawn again or saved. */
+  _readSettings() {
+    const { values } = this._form, sheet = this.shadowRoot.getElementById("sheet");
+    const servers = [...sheet.querySelectorAll("[data-server]")].map((input) => input.value.trim());
+    if (servers.length) values.servers = servers;
+    for (const input of sheet.querySelectorAll("input[data-option]")) values[input.dataset.option] = input.value.trim();
+    return values;
+  }
+
+  _chooseSetting(key, value) {
+    const values = this._readSettings();
+    values[key] = value;
+    if (key === "exit_node_ip" && value) values.run_exit_node = false;
+    if (key === "provider" || (key === "mode" && value === "secure")) {
+      const { providers, values: before } = this._form.found;
+      const provider = providers.find((p) => p.id === values.provider) || (before.mode === "secure" ? null : providers[0]);
+      if (provider) {
+        values.provider = provider.id;
+        if (!provider.protocols.includes(values.proto)) values.proto = provider.protocols.includes("dot") ? "dot" : provider.protocols[0];
+        if (!provider.servers.some((s) => s.name === values.server)) values.server = provider.servers[0].name;
+      }
+    }
+    this._renderSettings();
+  }
+
+  _saveSettings() {
+    const t = this.t, { service, found } = this._form, values = this._readSettings(), before = found.values;
+    if (service === "dns" && values.mode === "manual") {
+      values.servers = values.servers.filter(Boolean);
+      if (!found.busy && !values.servers.some((s) => /^(\d{1,3}\.){3}\d{1,3}(#\d+)?$/.test(s))) return this._toast(t.dnsBad, true);
+    }
+    if (service === "zerotier" && !/^[0-9a-f]{16}$/i.test(values.id)) return this._toast(t.badZerotier, true);
+    const exit = service === "tailscale" && values.exit_node_ip ? found.nodes.find((n) => n.ip === values.exit_node_ip) || { ip: values.exit_node_ip } : null;
+    if (exit && !values.masq && (!values.lan_enabled || exit.provider === "mullvad")) return this._toast(t.tailscaleNeedMasq, true);
+    const message = this._gl("configure", { service, values });
+    if (exit && exit.ip !== before.exit_node_ip) return this._ask(t.askExit.replace("{name}", exit.name || exit.ip), message, true);
+    if (service === "tailscale" && values.run_exit_node && !before.run_exit_node) return this._ask(t.askRun, message);
+    this._close();
+    return this._act(message);
   }
 
   /** The router's packages: the outdated ones, or whatever the person searches for. */
@@ -1047,6 +1205,10 @@ class OpenWrtRouterPanel extends HTMLElement {
       case "sms-clear": return this._ask(t.askClearSms, this._gl("delete_sms", {}), true);
       case "service": return this._act(this._gl("service", { service: d.service, enabled: on }));
       case "account": return this._openAccount(d.service);
+      case "adjust": return this._openSettings(d.service);
+      case "option": return this._chooseSetting(d.key, !this._form.values[d.key]);
+      case "dns-known": this._form.values.servers = [...DNS_KNOWN[d.name]]; return this._renderSettings();
+      case "settings-go": return this._saveSettings();
       case "zerotier-go": {
         const id = this.shadowRoot.getElementById("zerotier-id").value.trim();
         if (!/^[0-9a-f]{16}$/i.test(id)) return this._toast(t.badZerotier, true);
@@ -1097,6 +1259,8 @@ class OpenWrtRouterPanel extends HTMLElement {
       this._act(this._gl("fan", { temperature }));
       return;
     }
+    const option = event.target.closest("select[data-option]");
+    if (option) { this._chooseSetting(option.dataset.option, option.value); return; }
     const select = event.target.closest("select[data-setting]");
     if (!select) return;
     const d = select.dataset;

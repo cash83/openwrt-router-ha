@@ -55,6 +55,10 @@ everything above you get, for what the router really offers:
   `/openwrt-router/sms/{{ trigger.event.data.entry_id }}/{{ trigger.event.data.id | urlencode }}`.
 - **Wi-Fi** through the router's own settings, guest networks included.
 - **Devices** with their traffic, wired ones too, and a speed limit for each.
+- **DNS**: the provider's, chosen by hand or encrypted, from the page; also for devices with a
+  DNS of their own, and rebinding protection.
+- **Settings of the services that are on**: network access, masquerading and exit node for
+  Tailscale, network and access for ZeroTier, who answers the devices for AdGuard Home.
 - **Links**: AdGuard Home's settings, Tailscale's devices, the dynamic DNS address, GoodCloud and
   the router's own panel open from the page. Tailscale and GoodCloud are tied to your account
   from there too: you sign in on their site. The page also says which DNS the router uses.

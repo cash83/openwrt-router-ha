@@ -31,6 +31,18 @@
   const TAILSCALE_PAGE = "https://login.tailscale.com/admin/machines";
   const ZEROTIER_PAGE = "https://my.zerotier.com/";
   const ADGUARD_PORT = 3000;
+  // What can be chosen for services that are on; DNS has rules of its own.
+  const OPTIONS = {
+    adguard: { dns_enabled: false, override_vpn: false },
+    tailscale: { lan_enabled: false, wan_enabled: false, masq: false, run_exit_node: false, exit_node_ip: "" },
+    zerotier: { id: "", lan_enabled: false, wan_enabled: false },
+  };
+  // The parts of the DNS choice that matter in each mode.
+  const DNS_MODES = { auto: [], manual: ["servers"], secure: ["provider", "proto", "server"] };
+  const DNS_SERVERS = 4;
+  const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const kind = (value) => (Array.isArray(value) ? "list" : value === null ? "null" : typeof value);
 
   /** An address a browser can be sent to, or nothing. */
   const web = (address) => {
@@ -51,6 +63,24 @@
     constructor(message, code) { super(message); this.code = code; }
   }
   class GlinetAuthError extends GlinetError {}
+
+  /** The IP version of a DNS server written as `address` or `address#port`. */
+  const dnsServer = (text) => {
+    const [address, ...rest] = text.split("#");
+    const port = rest.join("#");
+    const bad = () => new GlinetError(`${text} non è l'indirizzo di un server DNS`);
+    if (rest.length && !(/^\d+$/.test(port) && Number(port) >= 1 && Number(port) <= 65535)) throw bad();
+    if (/^(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){3}$/.test(address) && address.split(".").every((n) => Number(n) < 256)) return 4;
+    if (address.includes(":") && /^[0-9a-f:.]+$/i.test(address)) {
+      try { if (new URL(`http://[${address}]/`)) return 6; } catch (error) { /* not an address */ }
+    }
+    throw bad();
+  };
+  const networkId = (text) => {
+    const id = String(text).trim().toLowerCase();
+    if (!/^[0-9a-f]{16}$/.test(id)) throw new GlinetError("l'ID della rete ha 16 caratteri, 0-9 e a-f");
+    return id;
+  };
 
   const challenge = { jsonrpc: "2.0", id: 1, method: "challenge", params: { username: "root" } };
 
@@ -598,9 +628,108 @@
       return address;
     }
 
+    /** What the person can choose for this service, and what is chosen now. */
+    async settings(service) {
+      if (service === "dns") return this.dnsSettings();
+      if (!own(OPTIONS, service)) throw new GlinetError("questo servizio non ha regolazioni qui");
+      const [name, field] = SERVICES[service];
+      const config = (await this.call(name, "get_config")) || {};
+      if (!config[field]) throw new GlinetError("prima accendi il servizio");
+      const found = { values: Object.fromEntries(Object.entries(OPTIONS[service]).map(([key, normal]) => [
+        key, typeof normal === "boolean" ? Boolean(config[key]) : String(config[key] || normal)])) };
+      if (service === "tailscale") {
+        const nodes = ((await this.read("tailscale", "get_exit_node_list")) || {}).exit_node_list || [];
+        found.lan = config.lan_ip || null;
+        found.nodes = nodes.filter((n) => n.ip)
+          .map((n) => ({ ip: String(n.ip), name: n.location || null, provider: n.provider || null }));
+      }
+      return found;
+    }
+
+    async dnsSettings() {
+      const config = (await this.call("dns", "get_config")) || {};
+      const providers = await this.read("dns", "get_info", {}, 3600);
+      let busy = null;
+      for (const key of ["adguard", "tor"]) {
+        const [name, field] = SERVICES[key];
+        if (((await this.read(name, "get_config", {}, 120)) || {})[field] === true) busy = busy || key;
+      }
+      return {
+        values: {
+          mode: config.manual_enable ?? true ? String(config.mode || "auto") : "auto",
+          servers: (config.manual_list || []).map(String),
+          provider: config.provider || "",
+          proto: config[config.provider === "manual" ? "proto_manual" : "proto"] || "",
+          server: String((config.servers_list || [])[0] ?? ""),
+          force_dns: Boolean(config.force_dns), rebind_protection: Boolean(config.rebind_protection),
+        },
+        // Those asking for an account or an address of one's own stay in the router's panel.
+        providers: (Array.isArray(providers) ? providers : [])
+          .filter((p) => p.provider && !["manual", "nextdns"].includes(p.provider) && (p.sup_proto || []).length && (p.server_list || []).length)
+          .map((p) => ({ id: String(p.provider), protocols: p.sup_proto.map(String),
+            servers: p.server_list.filter((s) => s.name).map((s) => ({ name: String(s.name), about: s.description || null })) })),
+        busy,
+      };
+    }
+
+    /** Change what differs from now, and leave the rest of the service as it is. */
+    async configure(service, values) {
+      const found = await this.settings(service);
+      const now = found.values;
+      if (!isObject(values) || !Object.keys(values).every((key) => own(now, key))) throw new GlinetError("regolazione sconosciuta");
+      const want = { ...now, ...values };
+      for (const key of Object.keys(now)) if (kind(want[key]) !== kind(now[key])) throw new GlinetError(`${key} non è valido`);
+      if (service === "dns") return this.configureDns(found, want);
+      if (same(want, now)) return undefined;
+      if (service === "tailscale") this.checkExitNode(found, want);
+      if (service === "zerotier") want.id = networkId(want.id);
+      const [name, field] = SERVICES[service];
+      await this.call(name, "set_config", { [field]: true, ...want }, true);
+      return this.changed(name);
+    }
+
+    /** Refuse what would leave everyone behind the router without the internet. */
+    checkExitNode(found, want) {
+      if (!want.exit_node_ip) return;
+      const node = found.nodes.find((n) => n.ip === want.exit_node_ip);
+      if (!node && want.exit_node_ip !== found.values.exit_node_ip) throw new GlinetError("questo nodo di uscita non c'è più");
+      if (want.run_exit_node) throw new GlinetError("il router non può fare da uscita mentre ne usa un'altra");
+      if (!want.masq && (!want.lan_enabled || (node || {}).provider === "mullvad")) {
+        throw new GlinetError("con un nodo di uscita serve il mascheramento IP, altrimenti i dispositivi restano senza Internet");
+      }
+    }
+
+    async configureDns(found, want) {
+      const now = found.values, mode = want.mode;
+      const matter = own(DNS_MODES, mode) ? DNS_MODES[mode] : [];
+      if (mode !== now.mode || matter.some((key) => !same(want[key], now[key]))) {
+        if (found.busy) throw new GlinetError("un altro servizio acceso decide il DNS: prima spegnilo");
+        if (!own(DNS_MODES, mode)) throw new GlinetError("tipo di DNS sconosciuto");
+        const config = (await this.call("dns", "get_config")) || {};
+        const form = { manual_enable: mode !== "auto", mode, override_vpn: Boolean(config.override_vpn), manual_local_dns: Boolean(config.manual_local_dns) };
+        if (mode === "manual") {
+          const servers = want.servers.map((s) => String(s).trim()).filter(Boolean);
+          if (!servers.map(dnsServer).includes(4) || servers.length > DNS_SERVERS) {
+            throw new GlinetError(`servono da uno a ${DNS_SERVERS} server DNS, almeno uno IPv4`);
+          }
+          form.manual_list = servers;
+        } else if (mode === "secure") {
+          const provider = found.providers.find((p) => p.id === want.provider);
+          if (!provider || !provider.protocols.includes(want.proto) || !provider.servers.some((s) => s.name === want.server)) {
+            throw new GlinetError("questo DNS cifrato non è tra quelli del router");
+          }
+          Object.assign(form, { provider: want.provider, proto: want.proto, servers_list: [want.server] });
+          if (want.provider === "controld") form.controld_type = 1; // the free plan, the one without an account
+        }
+        await this.call("dns", "set_config", form, true);
+      }
+      const options = { rebind_protection: want.rebind_protection, force_dns: want.force_dns };
+      if (Object.keys(options).some((key) => options[key] !== now[key])) await this.call("dns", "set_config", options, true);
+      this.changed("dns");
+    }
+
     async joinZerotier(network) {
-      const id = String(network).trim().toLowerCase();
-      if (!/^[0-9a-f]{16}$/.test(id)) throw new GlinetError("l'ID della rete ha 16 caratteri, 0-9 e a-f");
+      const id = networkId(network);
       const config = (await this.call("zerotier", "get_config")) || {};
       await this.call("zerotier", "set_config",
         { enabled: true, id, lan_enabled: Boolean(config.lan_enabled), wan_enabled: Boolean(config.wan_enabled) });
@@ -682,6 +811,8 @@
         service: () => this.setService(args.service, on),
         account: () => this.accountPage(args.service),
         zerotier: () => this.joinZerotier(args.id),
+        settings: () => this.settings(args.service),
+        configure: () => this.configure(args.service, args.values),
         tunnel: () => this.call("vpn-client", "set_tunnel", { tunnel_id: args.id, enabled: on }),
         guest: () => this.setGuest(args.band, on),
         fan: () => this.call("fan", "set_config", { temperature: Math.trunc(args.temperature) }),
@@ -695,7 +826,7 @@
       };
       if (!Object.prototype.hasOwnProperty.call(actions, action)) throw new GlinetError("comando sconosciuto");
       const result = await actions[action]();
-      if (action === "plugins" || action === "account") return result;
+      if (["plugins", "account", "settings"].includes(action)) return result;
       this.changed("modem", "vpn-client", "fan");
       return null;
     }
