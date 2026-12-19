@@ -39,7 +39,7 @@ const TEXT = {
     askBands: "Applicare questa scelta? Internet si ferma per qualche secondo. Se qui non arriva nessuna delle bande scelte resti senza internet finché non le cambi, dalla rete di casa.",
     askCellularOff: "Spegnere la connessione mobile? Se il router non ha un'altra linea, internet si ferma.",
     askSim: "Passare alla {name}? Internet si ferma per qualche secondo.", askModem: "Riavviare il modem? Internet si ferma per circa un minuto.",
-    sms: "SMS", unread: "da leggere", noSms: "Nessun messaggio", writeSms: "Scrivi", clearSms: "Elimina letti", askClearSms: "Eliminare dal router tutti gli SMS già letti? Non si possono recuperare.",
+    sms: "SMS", unread: "da leggere", noSms: "Nessun messaggio", smsGone: "Questo messaggio non è più sul router.", writeSms: "Scrivi", clearSms: "Elimina letti", askClearSms: "Eliminare dal router tutti gli SMS già letti? Non si possono recuperare.",
     askDeleteSms: "Eliminare questo SMS di {name}? Non si può recuperare.", remove: "Elimina", smsTo: "Numero", smsText: "Testo del messaggio", send: "Invia", smsCost: "Parte dalla SIM del router, al costo del tuo piano.",
     services: "Servizi del router", vpn: "VPN", fan: "La ventola parte a", fanNow: "ora {rpm} giri, processore {temp} °C", guest: "Rete ospiti",
     limit: "Limite di velocità", limitNote: "In Mb/s. Zero o vuoto per nessun limite.", noLimit: "nessuno", newFirmware: "Firmware {version} disponibile: si installa dalla pagina del router.",
@@ -82,7 +82,7 @@ const TEXT = {
     askBands: "Apply this choice? The internet stops for a few seconds. If none of the chosen bands reaches this place you stay offline until you change them, from the home network.",
     askCellularOff: "Turn the mobile connection off? If the router has no other line, the internet stops.",
     askSim: "Switch to {name}? The internet stops for a few seconds.", askModem: "Restart the modem? The internet stops for about a minute.",
-    sms: "Text messages", unread: "unread", noSms: "No messages", writeSms: "Write", clearSms: "Delete read", askClearSms: "Delete every message already read from the router? They cannot be recovered.",
+    sms: "Text messages", unread: "unread", noSms: "No messages", smsGone: "This message is no longer on the router.", writeSms: "Write", clearSms: "Delete read", askClearSms: "Delete every message already read from the router? They cannot be recovered.",
     askDeleteSms: "Delete this message from {name}? It cannot be recovered.", remove: "Delete", smsTo: "Number", smsText: "Message", send: "Send", smsCost: "Sent with the router's SIM, at your plan's price.",
     services: "Router services", vpn: "VPN", fan: "Fan starts at", fanNow: "now {rpm} rpm, processor {temp} °C", guest: "Guest network",
     limit: "Speed limit", limitNote: "In Mb/s. Zero or empty for no limit.", noLimit: "none", newFirmware: "Firmware {version} is available: install it from the router's own page.",
@@ -332,6 +332,37 @@ class OpenWrtRouterPanel extends HTMLElement {
     document.head.appendChild(script);
   }
 
+  /** Home Assistant moved to another address of this page, for example from a notification. */
+  set route(value) {
+    this._findLink();
+    if (this._link && this._networks.length) this._followLink();
+  }
+
+  /** /openwrt-router/sms/<network>/<message> asks for that message. */
+  _findLink() {
+    const found = /^\/openwrt-router\/sms(?:\/([^/]+))?(?:\/(.+))?$/.exec(location.pathname);
+    if (!found) return;
+    const plain = (part) => { try { return decodeURIComponent(part || ""); } catch (error) { return part; } };
+    this._link = { network: plain(found[1]), message: plain(found[2]) };
+  }
+
+  _followLink() {
+    const { network, message } = this._link;
+    const net = this._networks.find((n) => n.entry_id === network);
+    if (net) this._chosen = net.entry_id;
+    this._render();
+    const sms = this.data && this.data.glinet && this.data.glinet.sms;
+    if (!sms) return; // not read yet: the next reading tries again
+    this._link = null;
+    // Once followed, reloading the page must not open it again.
+    history.replaceState(history.state, "", "/openwrt-router");
+    const card = this.shadowRoot.getElementById("sms");
+    if (card) card.scrollIntoView({ block: "center" });
+    const found = sms.received.find((m) => String(m.id) === message);
+    if (found) this._showSms(found);
+    else if (message) this._toast(this.t.smsGone, true);
+  }
+
   /** Shows the button that opens the router's sections. */
   set routerMenu(value) {
     this._routerMenu = Boolean(value);
@@ -432,7 +463,8 @@ class OpenWrtRouterPanel extends HTMLElement {
       const reply = await this._hass.callWS({ type: "openwrt_router/snapshot" });
       this._networks = reply.networks || [];
       this._loadedAt = Date.now();
-      this._render();
+      if (this._link) this._followLink();
+      else this._render();
     } catch (error) {
       if (!quiet) this._toast(this.t.failed + (error.message || error), true);
     }
@@ -545,7 +577,7 @@ class OpenWrtRouterPanel extends HTMLElement {
     const list = sms.received.slice(0, 5).map((m) => `<div class="msg"><div class="head"><b>${esc(m.from)}</b>${m.unread ? `<em class="tag">${esc(t.isNew)}</em>` : ""}
         <span class="sub">${esc(m.date || "")}</span><button data-do="sms-delete" data-id="${esc(m.id)}" data-name="${esc(m.from)}" aria-label="${esc(t.remove)}" title="${esc(t.remove)}">${svg("close", 16)}</button></div>
         <p>${esc(m.body)}</p></div>`).join("");
-    return `<article class="card"><h3 class="title">${esc(t.sms)}${sms.unread ? ` <span class="sub">${sms.unread} ${esc(t.unread)}</span>` : ""}</h3>
+    return `<article class="card" id="sms"><h3 class="title">${esc(t.sms)}${sms.unread ? ` <span class="sub">${sms.unread} ${esc(t.unread)}</span>` : ""}</h3>
         ${list || `<div class="empty">${esc(t.noSms)}</div>`}
         <div class="${sms.received.some((m) => !m.unread) ? "pair" : ""}">${sms.received.some((m) => !m.unread) ? `<button class="btn ghost" data-do="sms-clear">${esc(t.clearSms)}</button>` : ""}
         <button class="btn" data-do="sms-write">${esc(t.writeSms)}</button></div></article>`;
@@ -617,6 +649,15 @@ class OpenWrtRouterPanel extends HTMLElement {
     } catch (error) {
       show(`<p class="sub">${esc(t.failed + (error.message || error))}</p>`);
     }
+  }
+
+  _showSms(message) {
+    const t = this.t;
+    this._sheetMac = null;
+    this._pending = null;
+    this._sheet(`<div class="grip"></div><h3>${esc(message.from)}</h3><div class="msg"><span class="sub">${esc(message.date || "")}</span><p>${esc(message.body)}</p></div>
+      <div class="pair"><button class="btn ghost danger" data-do="sms-delete" data-id="${esc(message.id)}" data-name="${esc(message.from)}">${esc(t.remove)}</button>
+      <button class="btn" data-do="close">${esc(t.close)}</button></div>`);
   }
 
   _askSms() {
@@ -889,6 +930,7 @@ class OpenWrtRouterPanel extends HTMLElement {
     if (d.filter) { this._filter = d.filter; this._renderFilters(); return this._renderClients(); }
     if (d.sort) { this._sort = d.sort; this._renderFilters(); return this._renderClients(); }
     if (d.net) {
+      this._link = null;
       this._chosen = d.net;
       try { localStorage.setItem("openwrtNetwork", d.net); } catch (error) { /* not kept */ }
       this._filter = "all";

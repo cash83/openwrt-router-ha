@@ -51,7 +51,8 @@ everything above you get, for what the router really offers:
   may use. Choices that would leave it without a network are refused before they are sent.
 - **SIMs**: which one is in use, and switching by itself when the network is lost.
 - **Text messages**: read, write, delete; `openwrt_router_sms_received` is fired for each
-  new one.
+  new one. A notification can open that very message:
+  `/openwrt-router/sms/{{ trigger.event.data.entry_id }}/{{ trigger.event.data.id | urlencode }}`.
 - **Wi-Fi** through the router's own settings, guest networks included.
 - **Devices** with their traffic, wired ones too, and a speed limit for each.
 - **Services**: AdGuard Home, Tor, Tailscale, dynamic DNS, UPnP, GoodCloud, GoodPAS (once it is
