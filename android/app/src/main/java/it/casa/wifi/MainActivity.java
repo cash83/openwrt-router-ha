@@ -63,6 +63,8 @@ public class MainActivity extends Activity {
     private static final String APP_PAGE = "file:///android_asset/index.html";
     private static final String CALLBACK_MARK = "wifi_di_casa_login";
     private static final int TIMEOUT_MS = 7000;
+    /** Installing a package on a router takes minutes. */
+    private static final int SLOW_MS = 200000;
     private static final int PICK_FILE = 41;
     private static final int MAX_FILE = 8 * 1024 * 1024;
     private int pendingPick = 0;
@@ -350,10 +352,14 @@ public class MainActivity extends Activity {
 
     /** One POST. Returns {status, body}; throws when nobody answers. */
     private static String[] send(String url, String contentType, String body) throws Exception {
+        return send(url, contentType, body, TIMEOUT_MS * 5);
+    }
+
+    private static String[] send(String url, String contentType, String body, int patience) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         try {
             connection.setConnectTimeout(TIMEOUT_MS);
-            connection.setReadTimeout(TIMEOUT_MS * 5);
+            connection.setReadTimeout(patience);
             connection.setRequestMethod("POST");
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", contentType);
@@ -542,15 +548,15 @@ public class MainActivity extends Activity {
          * do it itself across origins. Answers through window.appHttp(id, status, text).
          */
         @JavascriptInterface
-        public void http(int id, String url, String body) {
-            if (!ownPage || url == null || !url.endsWith("/ubus")) {
+        public void http(int id, String url, String body, boolean slow) {
+            if (!ownPage || url == null || !(url.endsWith("/ubus") || url.endsWith("/rpc"))) {
                 return;
             }
             new Thread(() -> {
                 int status = 0;
                 String text = "";
                 try {
-                    String[] reply = send(url, "application/json", body);
+                    String[] reply = send(url, "application/json", body, slow ? SLOW_MS : TIMEOUT_MS * 5);
                     status = Integer.parseInt(reply[0]);
                     text = reply[1];
                 } catch (Exception unreachable) {
@@ -564,6 +570,24 @@ public class MainActivity extends Activity {
                     }
                 });
             }).start();
+        }
+
+        /**
+         * The login proof of a GL.iNet router, from the challenge it sent
+         * ({salt, alg, nonce, hash-method}). Empty when it cannot be made.
+         */
+        @JavascriptInterface
+        public String glinetProof(String user, String password, String challenge) {
+            if (!ownPage) {
+                return "";
+            }
+            try {
+                JSONObject asked = new JSONObject(challenge);
+                return GlinetHash.proof(user, password, asked.getString("salt"), asked.getInt("alg"),
+                        asked.getString("nonce"), asked.optString("hash-method", "md5"));
+            } catch (Exception unknown) {
+                return "";
+            }
         }
 
         /**

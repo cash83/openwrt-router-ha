@@ -78,7 +78,7 @@
   class AuthError extends Error {}
 
   class DirectRouter {
-    constructor(host, username, password, http, upload) {
+    constructor(host, username, password, http, upload, prove) {
       let base = String(host || "").trim().replace(/\/+$/, "");
       if (!/^https?:\/\//i.test(base)) base = "http://" + base;
       this.base = base;
@@ -86,6 +86,8 @@
       this.password = password;
       this.http = http;
       this.upload = upload || null;
+      this.prove = prove || null;
+      this.glinet = null;
       this.rights = new Set();
       this.sessions = new Map();
       this.cpu = new Map();
@@ -133,7 +135,12 @@
       return fallback;
     }
 
-    authenticate() { return this.login(this.base); }
+    async authenticate() {
+      if (!this.glinet && this.prove && window.Glinet) await window.Glinet.attach(this, this.prove);
+      return this.login(this.base);
+    }
+
+    isGlinet(base) { return Boolean(this.glinet) && base === this.base; }
 
     async maxPower(ifname, base) {
       if (!ifname) return null;
@@ -196,7 +203,7 @@
           },
         };
       }
-      return out;
+      return this.isGlinet(base) ? this.glinet.overlay(out) : out;
     }
 
     async stations(base, ifname) {
@@ -238,7 +245,8 @@
       const radios = await this.radios(base);
       const lan = (await this.call("network.device", "status", { name: "br-lan" }, { base })) || {};
       const label = BANDS.map((b) => radios[b] && radios[b].bssid).find(Boolean) || "";
-      const id = label || colon(lan.macaddr);
+      // GL.iNet's Wi-Fi driver drops its address with the radio off.
+      const id = this.isGlinet(base) ? colon(lan.macaddr) || label : label || colon(lan.macaddr);
       if (!id) throw new Error("no hardware address");
       const memory = info.memory || {};
       const available = memory.available != null ? memory.available : memory.free || 0;
@@ -329,7 +337,12 @@
       const now = Date.now();
       const scheme = this.base.split("://")[0];
       const mainAddress = this.base.split("://")[1].split(/[:/]/)[0];
+      let extra = null;
+      if (this.glinet) {
+        try { extra = await this.glinet.collect(); } catch (error) { if (error.message === "unreachable") throw error; }
+      }
       const [main, stations] = await this.node(mainAddress, this.base, true);
+      if (extra && typeof extra.led === "boolean") main.leds = extra.led;
       const nodes = { [main.id]: main };
 
       const remote = (await this.call("usteer", "remote_info")) || {};
@@ -358,7 +371,9 @@
       for (const item of ((await this.call("network.interface", "dump")) || {}).interface || []) {
         interfaces[item.interface] = item;
       }
-      const wan = interfaces.wan || {}, lan = interfaces.lan || {};
+      const lan = interfaces.lan || {};
+      let wan = interfaces.wan || {};
+      if (!wan.up) wan = DirectRouter.wayOut(interfaces) || wan;
       const wanDevice = (await this.call("network.device", "status", { name: wan.l3_device || "eth0" })) || {};
       const dhcpConfig = ((await this.call("uci", "get", { config: "dhcp" })) || {}).values || {};
       const dhcp = dhcpConfig.lan || {};
@@ -426,6 +441,7 @@
         };
       }
       for (const key of [...this.bytes.keys()]) if (!best[key]) this.bytes.delete(key);
+      if (extra) await this.mergeGlinet(clients, own, main, reserved);
       this.markNew(clients, now);
 
       const everyone = Object.values(clients);
@@ -481,9 +497,39 @@
           top_down: topDown && { name: topDown.name, mac: topDown.mac, down: topDown.down },
           top_up: topUp && { name: topUp.name, mac: topUp.mac, up: topUp.up },
         },
+        glinet: extra,
       };
       this.readAt = Date.now();
       return this.snapshot;
+    }
+
+    /** The interface that really leads out, when that is not "wan". */
+    static wayOut(interfaces) {
+      let best = null;
+      for (const item of Object.values(interfaces)) {
+        if (!item.up) continue;
+        for (const route of item.route || []) {
+          if (route.target !== "0.0.0.0" || route.mask) continue;
+          const metric = route.metric || item.metric || 0;
+          if (!best || metric < best[0]) best = [metric, item];
+        }
+      }
+      return best && best[1];
+    }
+
+    /** Add what a GL.iNet router counts by itself: it also knows the traffic of wired devices. */
+    async mergeGlinet(clients, own, main, reserved) {
+      for (const item of await this.glinet.clients()) {
+        const key = mac12(item.mac);
+        if (key.length !== 12 || own.has(key)) continue;
+        const known = clients[key] || (clients[key] = {
+          mac: colon(key), name: colon(key), named: false, ip: item.ip, node_id: main.id, node: main.name,
+          ifname: null, signal: null, connected: null, static_ip: (reserved[key] || {}).ip || null,
+        });
+        if (item.name && item.name !== "*") Object.assign(known, { name: item.name, named: true });
+        if (known.signal == null) Object.assign(known, { band: item.band, connection: LABEL[item.band] || "Ethernet" });
+        for (const k of ["up", "down", "used_up", "used_down", "blocked", "limit_up", "limit_down"]) known[k] = item[k];
+      }
     }
 
     // ------------------------------------------------------------- actions
@@ -516,6 +562,12 @@
 
     async restartRadio(nodeId, band) {
       const base = this.baseOf(nodeId);
+      if (this.isGlinet(base)) {
+        await this.glinet.setRadio(band, "enabled", false);
+        await sleep(4000);
+        await this.glinet.setRadio(band, "enabled", true);
+        return;
+      }
       const radio = (await this.radios(base))[band];
       if (!radio) throw new Error("radio assente");
       await this.call("network.wireless", "down", { radio: radio.radio }, { base, strict: true });
@@ -532,8 +584,10 @@
       // would not find each other again.
       const errors = [];
       const written = [];
+      let throughPanel = false;
       for (const target of targets) {
         const base = this.baseOf(target);
+        if (this.isGlinet(base)) { throughPanel = true; continue; }
         try { written.push([base, await this.writeRadio(base, band, setting, value)]); } catch (error) { errors.push(error.message); }
       }
       if (errors.length) {
@@ -547,6 +601,7 @@
         // The setting is saved; a node that stops answering while its radio restarts takes it up on its own.
         try { await this.reloadRadio(base, radio); } catch (error) { /* saved already */ }
       }
+      if (throughPanel) await this.glinet.setRadio(band, setting, value);
       if (errors.length) throw new Error(errors.join("; "));
     }
 
@@ -605,6 +660,7 @@
 
     async blockClient(mac, blocked, label) {
       const key = mac12(mac);
+      if (this.glinet) { await this.glinet.blockClient(colon(key), blocked); return; }
       const section = BLOCK + key;
       await this.call("uci", "delete", { config: "firewall", section });
       if (blocked) {
@@ -741,6 +797,7 @@
 
     async setLeds(nodeId, enabled) {
       const base = this.baseOf(nodeId);
+      if (this.isGlinet(base)) { await this.glinet.setLed(enabled); return; }
       const leds = await this.call("luci", "getLEDs", {}, { base, strict: true });
       const write = (name, attribute, text) => this.call("file", "write",
         { path: `/sys/class/leds/${name}/${attribute}`, data: text }, { base, strict: true });
@@ -776,6 +833,12 @@
       if (message.type === "openwrt_router/snapshot") {
         const data = await this.read();
         return { networks: [{ entry_id: "direct", title: data.nodes[data.main].name, ok: true, interval: 10, data }] };
+      }
+      if (message.type === "openwrt_router/glinet") {
+        if (!this.glinet) throw new Error("Serve un router GL.iNet.");
+        const result = await this.glinet.perform(message.action, message.args || {});
+        this.readAt = 0;
+        return { ok: true, result };
       }
       if (message.type !== "openwrt_router/action") throw new Error("Unknown command.");
       const m = message;

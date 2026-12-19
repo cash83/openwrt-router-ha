@@ -116,7 +116,11 @@
   const haSignIn = (address, user, password, flow, code) =>
     ask((id) => native.haSignIn(id, address, user, password, flow || "", code || ""), 40000)
       .then((value) => value || { error: "unreachable" });
-  const http = (url, body) => ask((id) => native.http(id, url, JSON.stringify(body)), 38000)
+  /** The login proof a GL.iNet router asks for; hashing is done on the Android side. */
+  const prove = native.glinetProof
+    ? (user, password, asked) => native.glinetProof(user, password, JSON.stringify(asked))
+    : null;
+  const http = (url, body, slow) => ask((id) => native.http(id, url, JSON.stringify(body), Boolean(slow)), slow ? 215000 : 38000)
     .then((value) => value || { status: 0, json: null });
 
   // ---- Home Assistant
@@ -192,7 +196,7 @@
   // ---- the router alone
 
   async function connectRouter() {
-    const candidate = new window.DirectRouter(config.routerHost, config.routerUser, native.routerPassword(), http, upload);
+    const candidate = new window.DirectRouter(config.routerHost, config.routerUser, native.routerPassword(), http, upload, prove);
     let accepted;
     try {
       accepted = await candidate.authenticate();
@@ -226,7 +230,7 @@
       return new Promise((resolve, reject) => {
         pending.set(id, { resolve, reject });
         socket.send(JSON.stringify({ id, ...message }));
-        setTimeout(() => { if (pending.delete(id)) reject(new Error("nessuna risposta da casa")); }, 90000);
+        setTimeout(() => { if (pending.delete(id)) reject(new Error("nessuna risposta da casa")); }, message.type === "openwrt_router/glinet" ? 215000 : 90000);
       });
     },
   };
