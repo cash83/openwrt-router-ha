@@ -11,8 +11,10 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_SCAN_INTERVAL, CO
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
+from . import glinet
 from .api import OpenWrtApi, mac12
 from .const import (
+    CONF_GLINET,
     CONF_NOTIFY,
     CONF_SHOW_PANEL,
     CONF_TRACK_ALL,
@@ -26,17 +28,21 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
-async def _probe(hass: HomeAssistant, data: dict[str, Any]) -> tuple[dict[str, str] | None, str | None]:
+async def _probe(hass: HomeAssistant, data: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
     """(identity, error key). Exactly one of the two is set."""
     api = OpenWrtApi(data[CONF_HOST], data[CONF_USERNAME], data[CONF_PASSWORD])
     try:
+        has_glinet = await hass.async_add_executor_job(glinet.attach, api)
         if not await hass.async_add_executor_job(api.authenticate):
             return None, "invalid_auth"
         identity = await hass.async_add_executor_job(api.identity)
     except Exception:  # noqa: BLE001
         _LOGGER.debug("OpenWrt router did not answer", exc_info=True)
         return None, "cannot_connect"
+    finally:
+        await hass.async_add_executor_job(api.close)
     identity["host"] = api.base_url
+    identity["glinet"] = has_glinet
     return identity, None
 
 
@@ -58,7 +64,12 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(identity["unique_id"])
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(
-                    title=identity["name"], data={**user_input, CONF_HOST: identity["host"]}
+                    title=identity["name"],
+                    data={
+                        **user_input,
+                        CONF_HOST: identity["host"],
+                        CONF_GLINET: identity["glinet"],
+                    },
                 )
         return self.async_show_form(
             step_id="user",

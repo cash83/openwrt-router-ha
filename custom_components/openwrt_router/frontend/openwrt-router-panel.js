@@ -31,6 +31,21 @@ const TEXT = {
     fair: "discreto", good: "buono", excellent: "ottimo", excellentLink: "ottimo",
     day: "g", peers: "nodi collegati", peer: "nodo collegato", auto: "Automatico", powerMax: "Massima", powerMedium: "Media", powerLow: "Bassa", total: "Totale scaricato", totalUp: "Totale caricato",
     topDown: "Scarica di più", topUp: "Carica di più", isNew: "Nuovo", news: "Nuovi", routerPages: "Pagine del router", refresh: "Aggiorna", refreshed: "Dati aggiornati",
+    powerHigh: "Alta", mobile: "Rete mobile", connected: "Collegata", notConnected: "Non collegata",
+    cells: "Celle in uso", mainCell: "principale", joined: "aggregata", bandwidth: "MHz in totale", dataUsed: "Dati usati", sim: "SIM in uso",
+    failover: "Cambia SIM se manca la rete", restartModem: "Riavvia modem", bandsTitle: "Bande",
+    bandLock: "Usa solo le bande scelte", bandLockOff: "Adesso il modem sceglie tra tutte le bande.", inUse: "in uso adesso",
+    groupLte: "4G", groupNsa: "5G insieme al 4G (NSA)", groupSa: "5G da solo (SA)", allBands: "Tutte", noBands: "Nessuna", apply: "Applica", discard: "Annulla",
+    askBands: "Applicare questa scelta? Internet si ferma per qualche secondo. Se qui non arriva nessuna delle bande scelte resti senza internet finché non le cambi, dalla rete di casa.",
+    askCellularOff: "Spegnere la connessione mobile? Se il router non ha un'altra linea, internet si ferma.",
+    askSim: "Passare alla {name}? Internet si ferma per qualche secondo.", askModem: "Riavviare il modem? Internet si ferma per circa un minuto.",
+    sms: "SMS", unread: "da leggere", noSms: "Nessun messaggio", writeSms: "Scrivi", clearSms: "Elimina letti", askClearSms: "Eliminare dal router tutti gli SMS già letti? Non si possono recuperare.",
+    askDeleteSms: "Eliminare questo SMS di {name}? Non si può recuperare.", remove: "Elimina", smsTo: "Numero", smsText: "Testo del messaggio", send: "Invia", smsCost: "Parte dalla SIM del router, al costo del tuo piano.",
+    services: "Servizi del router", vpn: "VPN", fan: "La ventola parte a", fanNow: "ora {rpm} giri, processore {temp} °C", guest: "Rete ospiti",
+    limit: "Limite di velocità", limitNote: "In Mb/s. Zero o vuoto per nessun limite.", noLimit: "nessuno", newFirmware: "Firmware {version} disponibile: si installa dalla pagina del router.",
+    storage: "Archiviazione di rete", storageOn: "Attiva l'archiviazione di rete", diskFree: "{free} liberi di {total}", usbDisk: "Disco USB", sdCard: "Scheda SD", eject: "Espelli", askEject: "Espellere {name}? Chi lo sta usando perde l'accesso; dopo lo puoi staccare.",
+    plugins: "Plug-in", pluginCount: "{installed} installati, {updates} da aggiornare", pluginSearch: "Cerca un pacchetto", pluginNone: "Nessun pacchetto.", pluginUpToDate: "Tutto aggiornato. Cerca un pacchetto per installarlo o toglierlo.", install: "Installa", updateOne: "Aggiorna", refreshList: "Aggiorna l'elenco",
+    askInstall: "Installare {name} sul router? Ci può volere qualche minuto.", askUpdate: "Aggiornare {name} sul router? Ci può volere qualche minuto.", askRemove: "Togliere {name} dal router? Le sue funzioni smettono di andare.",
   },
   en: {
     title: "Home Wi-Fi", online: "Internet is up", offline: "No internet",
@@ -59,6 +74,21 @@ const TEXT = {
     fair: "fair", good: "good", excellent: "excellent", excellentLink: "excellent",
     day: "d", peers: "linked nodes", peer: "linked node", auto: "Auto", powerMax: "Maximum", powerMedium: "Medium", powerLow: "Low", total: "Total downloaded", totalUp: "Total uploaded",
     topDown: "Top downloader", topUp: "Top uploader", isNew: "New", news: "New", routerPages: "Router pages", refresh: "Refresh", refreshed: "Data refreshed",
+    powerHigh: "High", mobile: "Mobile network", connected: "Connected", notConnected: "Not connected",
+    cells: "Cells in use", mainCell: "main", joined: "combined", bandwidth: "MHz in total", dataUsed: "Data used", sim: "SIM in use",
+    failover: "Switch SIM when the network is lost", restartModem: "Restart modem", bandsTitle: "Bands",
+    bandLock: "Use only the chosen bands", bandLockOff: "Right now the modem picks from every band.", inUse: "in use now",
+    groupLte: "4G", groupNsa: "5G next to 4G (NSA)", groupSa: "5G on its own (SA)", allBands: "All", noBands: "None", apply: "Apply", discard: "Discard",
+    askBands: "Apply this choice? The internet stops for a few seconds. If none of the chosen bands reaches this place you stay offline until you change them, from the home network.",
+    askCellularOff: "Turn the mobile connection off? If the router has no other line, the internet stops.",
+    askSim: "Switch to {name}? The internet stops for a few seconds.", askModem: "Restart the modem? The internet stops for about a minute.",
+    sms: "Text messages", unread: "unread", noSms: "No messages", writeSms: "Write", clearSms: "Delete read", askClearSms: "Delete every message already read from the router? They cannot be recovered.",
+    askDeleteSms: "Delete this message from {name}? It cannot be recovered.", remove: "Delete", smsTo: "Number", smsText: "Message", send: "Send", smsCost: "Sent with the router's SIM, at your plan's price.",
+    services: "Router services", vpn: "VPN", fan: "Fan starts at", fanNow: "now {rpm} rpm, processor {temp} °C", guest: "Guest network",
+    limit: "Speed limit", limitNote: "In Mb/s. Zero or empty for no limit.", noLimit: "none", newFirmware: "Firmware {version} is available: install it from the router's own page.",
+    storage: "Network storage", storageOn: "Turn on network storage", diskFree: "{free} free of {total}", usbDisk: "USB disk", sdCard: "SD card", eject: "Eject", askEject: "Eject {name}? Anyone using it loses access; you can unplug it afterwards.",
+    plugins: "Plug-ins", pluginCount: "{installed} installed, {updates} to update", pluginSearch: "Search for a package", pluginNone: "No packages.", pluginUpToDate: "Everything is up to date. Search for a package to install or remove it.", install: "Install", updateOne: "Update", refreshList: "Refresh the list",
+    askInstall: "Install {name} on the router? It may take a few minutes.", askUpdate: "Update {name} on the router? It may take a few minutes.", askRemove: "Remove {name} from the router? What it does will stop working.",
   },
 };
 
@@ -93,6 +123,14 @@ const bars = (dbm) => {
     .map((i) => `<i class="${i <= lit ? "on" : ""}" style="height:${4 + i * 3}px"></i>`)
     .join("")}</span>`;
 };
+
+const steps = (lit) => `<span class="bars ${lit >= 3 ? "ok" : lit === 2 ? "mid" : "low"}" role="img" aria-label="${lit ?? 0}/4">${[1, 2, 3, 4]
+  .map((i) => `<i class="${i <= lit ? "on" : ""}" style="height:${4 + i * 3}px"></i>`).join("")}</span>`;
+
+const GROUPS = ["LTE", "NR-NSA", "NR-SA"];
+const MODES = { AUTO: "Auto", NR5G: "5G", LTE: "4G" };
+const SERVICES = { adguard: "AdGuard Home", tor: "Tor", tailscale: "Tailscale", ddns: "DDNS", upnp: "UPnP", goodcloud: "GoodCloud", goodpas: "GoodPAS", wireguard_server: "WireGuard server" };
+const SHARES = { samba: "Samba", webdav: "WebDAV" };
 
 const rate = (mbit) => {
   if (!mbit) return "0";
@@ -178,12 +216,14 @@ summary{display:flex;align-items:center;gap:6px;min-height:44px;font-size:13.5px
 summary::-webkit-details-marker{display:none}
 summary svg{margin-left:auto;transition:transform .15s}
 details[open] summary svg{transform:rotate(180deg)}
+#devices{margin:0;border:0;min-width:0}#devices summary{padding:0 16px;min-height:54px}#devices h2{margin:0}
+#devices[open] summary{margin-bottom:12px}#devices .tools{margin-bottom:10px}
 .field{display:flex;align-items:center;gap:10px;min-height:46px;font-size:14px}
 .field label{flex:1}.field small{display:block;color:var(--soft);font-size:11.5px}
 select{max-width:58%;min-height:38px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit;font-size:14px}
 .tools{display:grid;gap:10px}
-input[type=search],input[type=text]{width:100%;height:46px;padding:0 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:inherit;font:inherit;font-size:15px;outline:none}
-input[type=search]:focus,input[type=text]:focus{border-color:var(--accent)}
+input[type=search],input[type=text],input[type=tel],input[type=number]{width:100%;height:46px;padding:0 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:inherit;font:inherit;font-size:15px;outline:none}
+input[type=search]:focus,input[type=text]:focus,input[type=tel]:focus,input[type=number]:focus{border-color:var(--accent)}
 .scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .scroll::-webkit-scrollbar{display:none}
 .list{padding:4px 0}
@@ -198,6 +238,26 @@ input[type=search]:focus,input[type=text]:focus{border-color:var(--accent)}
 .row .flow b{display:block;font-weight:500;color:var(--primary-text-color)}
 .tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--accent);color:#fff;font-size:10.5px;font-weight:600;font-style:normal;vertical-align:middle;text-transform:uppercase;letter-spacing:.04em}
 .row.blocked .who b{color:var(--low);text-decoration:line-through}
+.cell{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line);font-size:13.5px}
+.cell:last-child{border-bottom:0}.cell b{min-width:40px;font-size:15px}.cell>.sub{margin-left:auto;text-align:right}
+.card h3.title{margin:0;font-size:17px;font-weight:600}
+.badge{padding:3px 10px;border-radius:99px;background:var(--accent);color:#fff;font-size:12.5px;font-weight:650;white-space:nowrap}
+.badge.off{background:var(--soft)}
+h4{display:flex;align-items:center;gap:8px;margin:14px 0 0;font-size:13px;font-weight:600;color:var(--soft)}
+h4 button{margin:0;min-height:36px;padding:0 8px;border:0;background:none;color:var(--accent);font:inherit;font-size:12.5px;cursor:pointer}
+h4 button:first-of-type{margin-left:auto}
+.bandset{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.bandset .chip{min-width:48px;justify-content:center;padding:0 10px}
+.bandset .chip.now{box-shadow:0 0 0 2px var(--ok)}
+.msg{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}.msg:last-of-type{border-bottom:0}
+.msg p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg .head{display:flex;align-items:center;gap:8px}.msg .head b{overflow-wrap:anywhere}
+.msg .head .sub{margin-left:auto;white-space:nowrap}
+.msg .head button{display:grid;place-items:center;flex:none;width:36px;height:36px;border:0;border-radius:50%;background:none;color:var(--soft);cursor:pointer}
+textarea{width:100%;min-height:110px;margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:inherit;font:inherit;font-size:15px;resize:vertical;outline:none}
+textarea:focus{border-color:var(--accent)}
+input[type=range]{width:46%;accent-color:var(--accent)}
+[hidden]{display:none!important}
 .empty{padding:28px;text-align:center;color:var(--soft)}
 .veil{position:fixed;inset:0;z-index:20;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55)}
 .veil.open{display:flex}
@@ -236,6 +296,9 @@ class OpenWrtRouterPanel extends HTMLElement {
     this._busy = false;
     this._loadedAt = 0;
     this._openDetails = new Set();
+    this._draft = null;
+    try { this._chosen = localStorage.getItem("openwrtNetwork"); } catch (error) { this._chosen = null; }
+    try { this._devicesOpen = localStorage.getItem("openwrtDevices") === "open"; } catch (error) { this._devicesOpen = false; }
   }
 
   set hass(hass) {
@@ -299,15 +362,20 @@ class OpenWrtRouterPanel extends HTMLElement {
         <button class="icon" id="refresh" aria-label="${esc(t.refresh)}">${svg("refresh", 22)}</button>
       </header>
       <main>
+        <div class="scroll" id="networks" hidden></div>
         <section class="card hero" id="hero"></section>
+        <h2 id="mobileTitle" hidden>${esc(t.mobile)}</h2><section class="grid" id="mobile" hidden></section>
         <h2>${esc(t.nodes)}</h2><section class="grid" id="nodes"></section>
         <h2>${esc(t.wifi)}</h2><section class="grid" id="wifi"></section>
-        <h2 id="clientsTitle">${esc(t.clients)}</h2>
-        <section class="tools">
-          <input type="search" id="search" placeholder="${esc(t.search)}" autocomplete="off">
-          <div class="scroll" id="filters"></div>
-        </section>
-        <section class="card list" id="clients" style="padding:0"></section>
+        <h2 id="servicesTitle" hidden>${esc(t.services)}</h2><section class="card" id="services" hidden></section>
+        <details id="devices" ${this._devicesOpen ? "open" : ""}>
+          <summary class="card"><h2 id="clientsTitle">${esc(t.clients)}</h2>${svg("chevron", 24)}</summary>
+          <section class="tools">
+            <input type="search" id="search" placeholder="${esc(t.search)}" autocomplete="off">
+            <div class="scroll" id="filters"></div>
+          </section>
+          <section class="card list" id="clients" style="padding:0"></section>
+        </details>
       </main>
       <div class="veil" id="veil"><div class="sheet" id="sheet"></div></div>
       <div class="toast" id="toast"></div>`;
@@ -336,7 +404,15 @@ class OpenWrtRouterPanel extends HTMLElement {
     });
     root.addEventListener("click", (event) => this._click(event));
     root.addEventListener("change", (event) => this._change(event));
+    root.addEventListener("input", (event) => {
+      if (event.target.id === "fan") root.getElementById("fan-value").textContent = `${event.target.value} °C`;
+    });
     root.addEventListener("toggle", (event) => {
+      if (event.target.id === "devices") {
+        this._devicesOpen = event.target.open;
+        try { localStorage.setItem("openwrtDevices", event.target.open ? "open" : "closed"); } catch (error) { /* not kept */ }
+        return;
+      }
       const id = event.target.dataset && event.target.dataset.keep;
       if (!id) return;
       if (event.target.open) this._openDetails.add(id);
@@ -344,7 +420,7 @@ class OpenWrtRouterPanel extends HTMLElement {
     }, true);
   }
 
-  get net() { return this._networks[0]; }
+  get net() { return this._networks.find((n) => n.entry_id === this._chosen) || this._networks[0]; }
   get data() { return this.net && this.net.data; }
 
   async _load(quiet = false) {
@@ -369,6 +445,7 @@ class OpenWrtRouterPanel extends HTMLElement {
   _render() {
     const root = this.shadowRoot;
     const data = this.data;
+    this._renderNetworks();
     if (!data) {
       root.getElementById("hero").innerHTML = `<div class="state"><span class="dot off"></span>${esc(this.t.noData)}</div>`;
       return;
@@ -376,11 +453,201 @@ class OpenWrtRouterPanel extends HTMLElement {
     this._renderHero();
     this._renderNodes();
     // Leave the settings alone while a selector is open under the finger.
-    if (!(root.activeElement && root.activeElement.tagName === "SELECT")) this._renderWifi();
+    const active = root.activeElement;
+    if (!(active && (active.tagName === "SELECT" || active.id === "fan"))) {
+      this._renderMobile();
+      this._renderWifi();
+      this._renderServices();
+    }
     this._renderFilters();
     this._renderClients();
     if (this._sheetMac) this._renderClientSheet();
   }
+
+  /** With more than one network set up, which of them is on screen. */
+  _renderNetworks() {
+    const box = this.shadowRoot.getElementById("networks");
+    box.hidden = this._networks.length < 2;
+    box.innerHTML = box.hidden ? "" : this._networks.map((net) =>
+      `<button class="chip ${net === this.net ? "on" : ""}" data-net="${esc(net.entry_id)}">${svg("router", 16)}${esc(net.title)}</button>`).join("");
+  }
+
+  /** What the person is choosing, or what the modem is set to. */
+  get _bands() {
+    const bands = this.data.glinet.modem.bands;
+    return this._draft || { mode: bands.mode, locked: bands.locked, chosen: bands.chosen };
+  }
+
+  _renderMobile() {
+    const t = this.t, gl = this.data.glinet, modem = gl && gl.modem;
+    const box = this.shadowRoot.getElementById("mobile");
+    this.shadowRoot.getElementById("mobileTitle").hidden = box.hidden = !modem;
+    if (!modem) { box.innerHTML = ""; return; }
+    const number = (value, unit) => (value == null ? "—" : `${value} ${unit}`);
+    const toggle = (action, on, small = true) =>
+      `<button class="toggle ${small ? "small" : ""} ${on ? "on" : ""}" data-do="${action}" data-value="${on ? "" : "1"}" aria-pressed="${!!on}"></button>`;
+    const main = modem.cells.find((c) => c.primary) || modem.cells[0] || {};
+    const width = modem.cells.reduce((sum, c) => sum + (c.bandwidth || 0), 0);
+    const active = modem.sims.find((s) => s.active) || {};
+    const cells = modem.cells.map((c) => `<div class="cell">${steps(c.strength)}<b>${esc(c.band || "—")}</b>
+        <span>${esc(number(c.bandwidth, "MHz"))}<br><span class="sub">${esc(c.primary ? t.mainCell : t.joined)}</span></span>
+        <span class="sub">RSRP ${esc(number(c.rsrp, "dBm"))}<br>SINR ${esc(number(c.sinr, "dB"))}</span></div>`).join("");
+    const sims = modem.sims.length < 2 ? "" : `<h4>${esc(t.sim)}</h4><div class="chips">${modem.sims.map((s) => {
+      const name = s.name === `SIM ${s.slot}` ? s.name : `SIM ${s.slot} · ${s.name}`;
+      return `<button class="chip ${s.active ? "on" : ""}" ${s.active ? "" : `data-do="sim" data-slot="${s.slot}" data-name="${esc(name)}"`}>${esc(name)}${s.esim ? " (eSIM)" : ""}</button>`;
+    }).join("")}</div>`;
+    box.innerHTML = `<article class="card band">
+        <div class="top"><div class="avatar">${steps(modem.strength)}</div>
+          <div style="flex:1;min-width:0"><h3>${esc(modem.operator || modem.name)}</h3>
+          <div class="sub">${esc(modem.connected ? t.connected : t.notConnected)}${modem.apn ? ` · ${esc(modem.apn)}` : ""}</div></div>
+          <span class="badge ${modem.connected ? "" : "off"}">${esc(modem.technology || "—")}</span>${toggle("cellular", modem.enabled, false)}</div>
+        <div class="tiles" style="margin-top:14px">
+          <div class="tile"><b>${esc(main.rsrp ?? "—")}</b><span>RSRP dBm</span></div>
+          <div class="tile"><b>${width || "—"}</b><span>${esc(t.bandwidth)}</span></div>
+          <div class="tile"><b>${active.used_bytes == null ? "—" : esc(size(active.used_bytes / 1048576))}</b><span>${esc(t.dataUsed)}</span></div></div>
+        ${cells ? `<h4>${esc(t.cells)}</h4>${cells}` : ""}${sims}
+        ${modem.failover == null || modem.sims.length < 2 ? "" : `<div class="field"><label>${esc(t.failover)}</label>${toggle("failover", modem.failover)}</div>`}
+        <button class="btn ghost danger" data-do="restart-modem">${svg("power", 18)}${esc(t.restartModem)}</button></article>
+      ${modem.bands ? this._bandsCard(modem) : ""}${gl.sms ? this._smsCard(gl.sms) : ""}`;
+  }
+
+  _bandsCard(modem) {
+    const t = this.t, { mode, locked, chosen } = this._bands, { supported, modes } = modem.bands;
+    const now = new Set(modem.cells.map((c) => c.band));
+    const names = { LTE: t.groupLte, "NR-NSA": t.groupNsa, "NR-SA": t.groupSa };
+    const groups = GROUPS.filter((g) => (supported[g] || []).length && (g === "LTE" || mode !== "LTE")).map((group) =>
+      `<h4>${esc(names[group])}<button data-do="band-all" data-group="${group}">${esc(t.allBands)}</button><button data-do="band-none" data-group="${group}">${esc(t.noBands)}</button></h4>
+       <div class="bandset">${supported[group].map((band) => {
+        const label = `${group === "LTE" ? "B" : "n"}${band}`;
+        const on = (chosen[group] || []).includes(band);
+        const live = now.has(label) && (group === "LTE" || (group === "NR-SA") === (modem.technology === "5G SA"));
+        return `<button class="chip ${on ? "on" : ""} ${live ? "now" : ""}" data-do="band" data-group="${group}" data-band="${band}" aria-pressed="${on}" ${live ? `title="${esc(t.inUse)}"` : ""}>${label}</button>`;
+      }).join("")}</div>`).join("");
+    return `<article class="card"><h3 class="title">${esc(t.bandsTitle)}</h3>
+        <div class="chips">${modes.map((m) => `<button class="chip ${m === mode ? "on" : ""}" data-do="band-mode" data-mode="${esc(m)}">${esc(MODES[m] || m)}</button>`).join("")}</div>
+        <div class="field"><label>${esc(t.bandLock)}${locked ? "" : `<small>${esc(t.bandLockOff)}</small>`}</label>
+          <button class="toggle small ${locked ? "on" : ""}" data-do="band-lock" aria-pressed="${!!locked}"></button></div>
+        ${locked ? groups : ""}
+        ${this._draft ? `<div class="pair"><button class="btn ghost" data-do="band-discard">${esc(t.discard)}</button><button class="btn" data-do="band-apply">${esc(t.apply)}</button></div>` : ""}</article>`;
+  }
+
+  _smsCard(sms) {
+    const t = this.t;
+    const list = sms.received.slice(0, 5).map((m) => `<div class="msg"><div class="head"><b>${esc(m.from)}</b>${m.unread ? `<em class="tag">${esc(t.isNew)}</em>` : ""}
+        <span class="sub">${esc(m.date || "")}</span><button data-do="sms-delete" data-id="${esc(m.id)}" data-name="${esc(m.from)}" aria-label="${esc(t.remove)}" title="${esc(t.remove)}">${svg("close", 16)}</button></div>
+        <p>${esc(m.body)}</p></div>`).join("");
+    return `<article class="card"><h3 class="title">${esc(t.sms)}${sms.unread ? ` <span class="sub">${sms.unread} ${esc(t.unread)}</span>` : ""}</h3>
+        ${list || `<div class="empty">${esc(t.noSms)}</div>`}
+        <div class="${sms.received.some((m) => !m.unread) ? "pair" : ""}">${sms.received.some((m) => !m.unread) ? `<button class="btn ghost" data-do="sms-clear">${esc(t.clearSms)}</button>` : ""}
+        <button class="btn" data-do="sms-write">${esc(t.writeSms)}</button></div></article>`;
+  }
+
+  _renderServices() {
+    const t = this.t, gl = this.data.glinet || {}, box = this.shadowRoot.getElementById("services");
+    const row = (label, note, data, on) => `<div class="field"><label>${esc(label)}${note ? `<small>${esc(note)}</small>` : ""}</label>
+        <button class="toggle small ${on ? "on" : ""}" ${data} data-value="${on ? "" : "1"}" aria-pressed="${!!on}"></button></div>`;
+    const update = gl.update && gl.update.latest && gl.update.latest !== gl.update.installed
+      ? `<div class="sub">${esc(t.newFirmware.replace("{version}", gl.update.latest))}</div>` : "";
+    const rows = Object.entries(gl.services || {}).map(([key, on]) => row(
+      key.startsWith("nas_") ? `${t.storage} ${SHARES[key.slice(4)] || key.slice(4).toUpperCase()}` : SERVICES[key] || key,
+      "", `data-do="service" data-service="${esc(key)}"`, on))
+      .concat((gl.tunnels || []).map((v) => row(v.name, t.vpn, `data-do="tunnel" data-id="${esc(v.id)}"`, v.enabled)));
+    if (gl.fan) {
+      rows.push(`<div class="field"><label for="fan">${esc(t.fan)} <b id="fan-value">${esc(gl.fan.starts_at)} °C</b><small>${esc(t.fanNow.replace("{rpm}", gl.fan.rpm).replace("{temp}", gl.temperature ?? "—"))}</small></label>
+        <input type="range" id="fan" min="${esc(gl.fan.minimum)}" max="${esc(gl.fan.maximum)}" value="${esc(gl.fan.starts_at)}"></div>`);
+    }
+    if (gl.storage) {
+      if (!gl.storage.enabled) rows.push(`<button class="btn ghost" data-do="storage">${esc(t.storageOn)}</button>`);
+      for (const disk of gl.storage.disks) {
+        const name = disk.name || (disk.sd_card ? t.sdCard : t.usbDisk);
+        rows.push(`<div class="field"><label>${esc(name)}<small>${esc(disk.sd_card ? t.sdCard : t.usbDisk)} · ${esc(
+          t.diskFree.replace("{free}", size(disk.free)).replace("{total}", size(disk.total)))}</small></label>
+          <button class="btn ghost" style="width:auto;margin:0;padding:0 16px" data-do="eject" data-id="${esc(disk.id)}" data-name="${esc(name)}">${esc(t.eject)}</button></div>`);
+      }
+    }
+    if (gl.plugins) {
+      rows.push(`<button class="btn ghost" data-do="plugins">${esc(t.plugins)} · ${esc(
+        t.pluginCount.replace("{installed}", gl.plugins.installed).replace("{updates}", gl.plugins.updates))}</button>`);
+    }
+    this.shadowRoot.getElementById("servicesTitle").hidden = box.hidden = !rows.length && !update;
+    box.innerHTML = update + rows.join("");
+  }
+
+  /** The router's packages: the outdated ones, or whatever the person searches for. */
+  _openPlugins() {
+    const t = this.t;
+    this._sheetMac = null;
+    this._pending = null;
+    this._sheet(`<div class="grip"></div><h3>${esc(t.plugins)}</h3>
+      <input type="search" id="plugin-search" placeholder="${esc(t.pluginSearch)}" aria-label="${esc(t.pluginSearch)}" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div id="plugin-list"></div>
+      <div class="pair"><button class="btn ghost" data-do="close">${esc(t.close)}</button><button class="btn ghost" data-do="plugins-refresh">${esc(t.refreshList)}</button></div>`);
+    const field = this.shadowRoot.getElementById("plugin-search");
+    field.addEventListener("input", () => {
+      clearTimeout(this._pluginTimer);
+      this._pluginTimer = setTimeout(() => this._listPlugins(field.value.trim()), 500);
+    });
+    this._listPlugins("");
+  }
+
+  async _listPlugins(search) {
+    const t = this.t, net = this.net;
+    const asked = this._pluginAsked = {};
+    const show = (html) => {
+      const box = this.shadowRoot.getElementById("plugin-list");
+      if (box && this._pluginAsked === asked) box.innerHTML = html;
+    };
+    show(`<p class="sub">${esc(t.working)}</p>`);
+    try {
+      const reply = await this._hass.callWS({ entry_id: net && net.entry_id, ...this._gl("plugins", { search, status: search ? 4 : 2 }) });
+      show(reply.result.map((p) => `<div class="msg"><div class="head"><b>${esc(p.name)}</b></div>
+        <p class="sub">${esc(p.version || "")}${p.new_version ? ` → ${esc(p.new_version)}` : ""}</p>
+        <div class="pair">${p.installed && p.removable ? `<button class="btn ghost danger" data-do="plugin-remove" data-name="${esc(p.name)}">${esc(t.remove)}</button>` : ""}
+        ${p.installed && !p.updatable ? "" : `<button class="btn" data-do="plugin-install" data-name="${esc(p.name)}" data-update="${p.updatable ? "1" : ""}">${esc(p.updatable ? t.updateOne : t.install)}</button>`}</div></div>`).join("")
+        || `<p class="sub">${esc(search ? t.pluginNone : t.pluginUpToDate)}</p>`);
+    } catch (error) {
+      show(`<p class="sub">${esc(t.failed + (error.message || error))}</p>`);
+    }
+  }
+
+  _askSms() {
+    const t = this.t;
+    this._sheetMac = null;
+    this._pending = null;
+    this._sheet(`<div class="grip"></div><h3>${esc(t.writeSms)}</h3>
+      <input type="tel" id="sms-number" placeholder="${esc(t.smsTo)}" aria-label="${esc(t.smsTo)}" maxlength="24" autocomplete="off">
+      <textarea id="sms-text" placeholder="${esc(t.smsText)}" aria-label="${esc(t.smsText)}" maxlength="900"></textarea><p class="sub">${esc(t.smsCost)}</p>
+      <div class="pair"><button class="btn ghost" data-do="close">${esc(t.cancel)}</button><button class="btn" data-do="sms-go">${esc(t.send)}</button></div>`);
+    this.shadowRoot.getElementById("sms-number").focus();
+  }
+
+  _askLimit(mac, name, down, up) {
+    const t = this.t;
+    this._sheetMac = null;
+    this._pending = null;
+    const field = (id, label, value) => `<div class="field"><label for="${id}">${esc(label)}</label>
+      <input type="number" id="${id}" style="width:46%" min="0" max="10000" step="0.5" inputmode="decimal" value="${Number(value) || ""}"></div>`;
+    this._sheet(`<div class="grip"></div><h3>${esc(t.limit)}</h3><div class="sub">${esc(name)}</div>
+      ${field("limit-down", t.download, down)}${field("limit-up", t.upload, up)}<p class="sub">${esc(t.limitNote)}</p>
+      <div class="pair"><button class="btn ghost" data-do="close">${esc(t.cancel)}</button>
+      <button class="btn" data-do="limit-go" data-mac="${esc(mac)}">${esc(t.save)}</button></div>`);
+  }
+
+  /** Change the bands on screen only; nothing reaches the modem before "Apply". */
+  _edit(change) {
+    const { mode, locked, chosen } = this._bands;
+    const supported = this.data.glinet.modem.bands.supported;
+    const draft = { mode, locked, chosen: Object.fromEntries(GROUPS.map((g) => [g, [...(chosen[g] || [])]])) };
+    // Nothing chosen yet, or no 5G band kept while on 4G only: start from all of them.
+    const fill = (groups) => groups.forEach((g) => { if (!draft.chosen[g].length) draft.chosen[g] = [...(supported[g] || [])]; });
+    if (!this._draft && GROUPS.every((g) => !draft.chosen[g].length)) fill(GROUPS);
+    change(draft);
+    if (mode === "LTE" && draft.mode !== "LTE") fill(["NR-NSA", "NR-SA"]);
+    this._draft = draft;
+    this._renderMobile();
+  }
+
+  _gl(action, args) { return { type: "openwrt_router/glinet", action, args }; }
 
   _renderHero() {
     const t = this.t, { network, totals, nodes, main } = this.data;
@@ -445,8 +712,8 @@ class OpenWrtRouterPanel extends HTMLElement {
       const options = radio.options[setting] || {};
       const current = String(setting === "channel" ? radio.channel_setting : radio[setting]);
       const label = { channel: t.channel, width: t.width, mode: t.standard, tx_power: t.power }[setting];
-      const local = setting === "tx_power" ? { max: t.powerMax, medium: t.powerMedium, low: t.powerLow }
-        : setting === "channel" ? { auto: t.auto } : {};
+      const local = setting === "tx_power" ? { max: t.powerMax, medium: t.powerMedium, low: t.powerLow, Max: t.powerMax, High: t.powerHigh, Medium: t.powerMedium, Low: t.powerLow }
+        : setting === "channel" || setting === "width" ? { auto: t.auto } : {};
       return `<div class="field"><label>${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ""}</label>
         <select data-band="${band}" data-setting="${setting}" data-node="${esc(node || "")}" data-ssid="${esc(radio.ssid)}" data-label="${esc(label.toLowerCase())}">
         ${Object.entries(options).map(([value, text]) => `<option value="${esc(value)}" ${value === current ? "selected" : ""}>${esc(local[value] || text)}</option>`).join("")}
@@ -466,12 +733,13 @@ class OpenWrtRouterPanel extends HTMLElement {
       const key = `wifi-${band}`;
       return `<article class="card band">
         <div class="top"><div class="avatar">${band === "2g" ? "2.4" : band === "5g" ? "5" : "6"}</div>
-          <div><h3>${esc(radio.ssid || "—")}</h3><div class="sub">${esc(t.channel)}: ${esc(live)} · ${esc(radio.width)} MHz</div></div>
+          <div><h3>${esc(radio.ssid || "—")}</h3><div class="sub">${esc(t.channel)}: ${esc(live)} · ${esc(radio.width === "auto" ? t.auto : `${radio.width} MHz`)}</div></div>
           <button class="toggle ${radio.enabled ? "on" : ""}" data-do="radio" data-band="${band}" data-setting="enabled" data-value="${radio.enabled ? "" : "1"}" data-ssid="${esc(radio.ssid)}" aria-pressed="${!!radio.enabled}"></button></div>
         <details data-keep="${key}" ${this._openDetails.has(key) ? "open" : ""}><summary>${esc(t.settings)} <span class="sub">(${esc(t.allNodes)})</span>${svg("chevron", 20)}</summary>
           ${channels}${select(band, "width", radio, "")}${select(band, "mode", radio, "")}${select(band, "tx_power", radio, "")}
-          ${flag(band, "hidden", radio, t.hidden)}${flag(band, "isolate", radio, t.isolate)}
-        </details></article>`;
+          ${flag(band, "hidden", radio, t.hidden)}${radio.isolate == null ? "" : flag(band, "isolate", radio, t.isolate)}
+        </details>${radio.guest ? `<div class="field"><label>${esc(t.guest)}<small>${esc(radio.guest.ssid)}</small></label>
+          <button class="toggle small ${radio.guest.enabled ? "on" : ""}" data-do="guest" data-band="${band}" data-value="${radio.guest.enabled ? "" : "1"}" aria-pressed="${!!radio.guest.enabled}"></button></div>` : ""}</article>`;
     }).join("");
   }
 
@@ -494,6 +762,7 @@ class OpenWrtRouterPanel extends HTMLElement {
   _renderClients() {
     const t = this.t;
     let list = Object.values(this.data.clients);
+    const total = list.length;
     const [kind, value] = this._filter.split(/:(.*)/s);
     if (kind === "node") list = list.filter((c) => c.node_id === value);
     if (kind === "band") list = list.filter((c) => c.band === value);
@@ -508,7 +777,8 @@ class OpenWrtRouterPanel extends HTMLElement {
       name: (a, b) => a.name.localeCompare(b.name),
     }[this._sort];
     list.sort(by);
-    this.shadowRoot.getElementById("clientsTitle").textContent = `${t.clients} · ${list.length}`;
+    this.shadowRoot.getElementById("clientsTitle").textContent = `${t.clients} · ${
+      list.length === total ? total : `${list.length} / ${total}`}`;
     this.shadowRoot.getElementById("clients").innerHTML = list.length ? list.map((c) => `
       <button class="row ${c.blocked ? "blocked" : ""}" data-client="${esc(c.mac)}">
         ${c.band === "wired" ? `<span class="bars">${svg("cable", 18)}</span>` : bars(c.signal)}
@@ -543,7 +813,8 @@ class OpenWrtRouterPanel extends HTMLElement {
         data-ip="${esc(c.static_ip || c.ip || "")}" data-fixed="${c.static_ip ? "1" : ""}">${esc(t.fixedIp)}${c.static_ip ? ` · ${esc(c.static_ip)}` : ""}</button>
       ${c.band === "wired" ? "" : Object.values(this.data.nodes).filter((n) => n.online && n.id !== c.node_id).map((n) =>
         `<button class="btn ghost" data-do="move" data-mac="${esc(c.mac)}" data-name="${esc(c.name)}" data-node="${esc(n.id)}" data-nodename="${esc(n.name)}">${esc(t.moveTo.replace("{node}", n.name))}</button>`).join("")}
-      ${c.band === "wired" ? "" : `<button class="btn ghost" data-do="kick" data-mac="${esc(c.mac)}" data-name="${esc(c.name)}">${esc(t.kick)}</button>`}`);
+      ${c.limit_down == null ? "" : `<button class="btn ghost" data-do="limit" data-mac="${esc(c.mac)}" data-name="${esc(c.name)}" data-down="${esc(c.limit_down)}" data-up="${esc(c.limit_up)}">${esc(t.limit)} · ${c.limit_down || c.limit_up ? `↓ ${esc(c.limit_down || "∞")} ↑ ${esc(c.limit_up || "∞")} Mb/s` : esc(t.noLimit)}</button>`}
+      ${c.band === "wired" || !c.ifname ? "" : `<button class="btn ghost" data-do="kick" data-mac="${esc(c.mac)}" data-name="${esc(c.name)}">${esc(t.kick)}</button>`}`);
   }
 
   _sheet(html) {
@@ -603,11 +874,18 @@ class OpenWrtRouterPanel extends HTMLElement {
   }
 
   _click(event) {
-    const target = event.target.closest("[data-do],[data-filter],[data-sort],[data-client]");
+    const target = event.target.closest("[data-do],[data-filter],[data-sort],[data-client],[data-net]");
     if (!target) return;
     const t = this.t, d = target.dataset;
     if (d.filter) { this._filter = d.filter; this._renderFilters(); return this._renderClients(); }
     if (d.sort) { this._sort = d.sort; this._renderFilters(); return this._renderClients(); }
+    if (d.net) {
+      this._chosen = d.net;
+      try { localStorage.setItem("openwrtNetwork", d.net); } catch (error) { /* not kept */ }
+      this._filter = "all";
+      this._draft = null;
+      return this._render();
+    }
     if (d.client) { this._sheetMac = d.client; return this._renderClientSheet(); }
     const on = d.value === "1";
     switch (d.do) {
@@ -620,6 +898,55 @@ class OpenWrtRouterPanel extends HTMLElement {
         if (!value) return field && field.focus();
         this._close();
         return this._act({ action: "rename", node: d.node, value });
+      }
+      case "storage": return this._act(this._gl("storage", {}));
+      case "eject": return this._ask(t.askEject.replace("{name}", d.name), this._gl("eject", { id: d.id }), true);
+      case "plugins": return this._openPlugins();
+      case "plugins-refresh": this._close(); return this._act(this._gl("refresh_plugins", {}));
+      case "plugin-install": return this._ask((d.update ? t.askUpdate : t.askInstall).replace("{name}", d.name), this._gl("install_plugin", { name: d.name }));
+      case "plugin-remove": return this._ask(t.askRemove.replace("{name}", d.name), this._gl("remove_plugin", { name: d.name }), true);
+      case "cellular": return on ? this._act(this._gl("cellular", { enabled: true }))
+        : this._ask(t.askCellularOff, this._gl("cellular", { enabled: false }), true);
+      case "failover": return this._act(this._gl("failover", { enabled: on }));
+      case "sim": return this._ask(t.askSim.replace("{name}", d.name), this._gl("sim", { slot: Number(d.slot) }));
+      case "restart-modem": return this._ask(t.askModem, this._gl("restart_modem", {}), true);
+      case "band-mode": return this._edit((draft) => { draft.mode = d.mode; });
+      case "band-lock": return this._edit((draft) => { draft.locked = !draft.locked; });
+      case "band": return this._edit((draft) => {
+        const band = Number(d.band), list = draft.chosen[d.group];
+        draft.chosen[d.group] = list.includes(band) ? list.filter((b) => b !== band) : [...list, band].sort((a, b) => a - b);
+      });
+      case "band-all": return this._edit((draft) => { draft.chosen[d.group] = [...this.data.glinet.modem.bands.supported[d.group]]; });
+      case "band-none": return this._edit((draft) => { draft.chosen[d.group] = []; });
+      case "band-discard": this._draft = null; return this._renderMobile();
+      case "band-apply": {
+        const { mode, locked, chosen } = this._draft;
+        const bands = locked ? (mode === "LTE" ? { LTE: chosen.LTE } : chosen) : null;
+        return this._ask(t.askBands, this._gl("bands", { mode, locked, bands }));
+      }
+      case "sms-write": return this._askSms();
+      case "sms-go": {
+        const to = this.shadowRoot.getElementById("sms-number"), text = this.shadowRoot.getElementById("sms-text");
+        if (!/^\+?[\d\s().-]{2,}$/.test(to.value.trim())) return to.focus();
+        if (!text.value.trim()) return text.focus();
+        const message = this._gl("send_sms", { number: to.value.trim(), text: text.value });
+        this._close();
+        return this._act(message);
+      }
+      case "sms-delete": return this._ask(t.askDeleteSms.replace("{name}", d.name), this._gl("delete_sms", { id: d.id }), true);
+      case "sms-clear": return this._ask(t.askClearSms, this._gl("delete_sms", {}), true);
+      case "service": return this._act(this._gl("service", { service: d.service, enabled: on }));
+      case "tunnel": {
+        const tunnel = this.data.glinet.tunnels.find((v) => String(v.id) === d.id);
+        return tunnel && this._act(this._gl("tunnel", { id: tunnel.id, enabled: on }));
+      }
+      case "guest": return this._act(this._gl("guest", { band: d.band, enabled: on }));
+      case "limit": return this._askLimit(d.mac, d.name, d.down, d.up);
+      case "limit-go": {
+        const read = (id) => Math.max(0, Number(this.shadowRoot.getElementById(id).value) || 0);
+        const args = { mac: d.mac, down: read("limit-down"), up: read("limit-up") };
+        this._close();
+        return this._act(this._gl("limit", args));
       }
       case "leds": return this._act({ action: "leds", node: d.node, value: on });
       case "reboot": return this._ask(t.askReboot.replace("{name}", d.name), { action: "reboot", node: d.node }, true);
@@ -647,6 +974,12 @@ class OpenWrtRouterPanel extends HTMLElement {
   }
 
   _change(event) {
+    if (event.target.id === "fan") {
+      const temperature = Number(event.target.value);
+      event.target.blur();
+      this._act(this._gl("fan", { temperature }));
+      return;
+    }
     const select = event.target.closest("select[data-setting]");
     if (!select) return;
     const d = select.dataset;
@@ -684,6 +1017,7 @@ class OpenWrtRouterPanel extends HTMLElement {
     if (announce) this._toast(this.t.working);
     try {
       await this._hass.callWS({ type: "openwrt_router/action", entry_id: net && net.entry_id, ...message });
+      if (message.action === "bands") this._draft = null;
       if (announce) this._toast(this.t.done);
     } catch (error) {
       this._toast(this.t.failed + (error.message || error), true);

@@ -32,3 +32,92 @@ block_client:
       selector:
         config_entry:
           integration: openwrt_router
+
+limit_client:
+  fields:
+    mac:
+      required: true
+      example: "AA:BB:CC:DD:EE:FF"
+      selector:
+        text:
+    down:
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 1000
+          step: 0.5
+          unit_of_measurement: Mbit/s
+          mode: box
+    up:
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 1000
+          step: 0.5
+          unit_of_measurement: Mbit/s
+          mode: box
+    entry_id:
+      selector:
+        config_entry:
+          integration: openwrt_router
+
+send_sms:
+  fields:
+    number:
+      required: true
+      example: "+391234567890"
+      selector:
+        text:
+    text:
+      required: true
+      selector:
+        text:
+          multiline: true
+    entry_id:
+      selector:
+        config_entry:
+          integration: openwrt_router
+
+delete_sms:
+  fields:
+    id:
+      selector:
+        text:
+    entry_id:
+      selector:
+        config_entry:
+          integration: openwrt_router
+
+set_bands:
+  fields:
+    mode:
+      selector:
+        select:
+          options:
+            - label: Auto
+              value: AUTO
+            - label: 5G
+              value: NR5G
+            - label: 4G
+              value: LTE
+    locked:
+      selector:
+        boolean:
+    lte:
+      example: "3, 7, 20"
+      selector:
+        text:
+    nr_nsa:
+      example: "78"
+      selector:
+        text:
+    nr_sa:
+      example: "28, 78"
+      selector:
+        text:
+    entry_id:
+      selector:
+        config_entry:
+          integration: openwrt_router

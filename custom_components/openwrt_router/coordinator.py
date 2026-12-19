@@ -22,6 +22,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     EVENT_NEW_DEVICE,
+    EVENT_SMS,
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
 )
@@ -49,6 +50,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._store: Store[dict[str, float]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.clients")
         self._known: dict[str, float] | None = None
         self._known_loaded = False
+        self._messages: set[tuple] | None = None
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -58,6 +60,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except Exception as err:  # noqa: BLE001 - any failure is "router unreachable"
             raise UpdateFailed(f"OpenWrt router did not answer: {err}") from err
         await self._async_spot_new(data)
+        self._spot_messages(data)
         self._follow_names(data)
         return data
 
@@ -87,6 +90,23 @@ class OpenWrtCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if entities.async_get(wanted) is None:
                     entities.async_update_entity(entry.entity_id, new_entity_id=wanted)
             _LOGGER.info("Node %s is now called %s", device.name, name)
+
+    def _spot_messages(self, data: dict[str, Any]) -> None:
+        """Fire an event for each text message that was not there a moment ago."""
+        sms = (data.get("glinet") or {}).get("sms")
+        if sms is None:
+            return
+        now = {(m["id"], m["date"], m["from"], m["body"]): m for m in sms["received"]}
+        for mark, message in now.items():
+            if self._messages is not None and mark not in self._messages and message["unread"]:
+                self.hass.bus.async_fire(
+                    EVENT_SMS,
+                    {
+                        "entry_id": self.config_entry.entry_id,
+                        **{k: message[k] for k in ("id", "from", "body", "date", "slot")},
+                    },
+                )
+        self._messages = set(now)
 
     async def _async_spot_new(self, data: dict[str, Any]) -> None:
         """Flag clients never seen before, and tell Home Assistant about them."""
@@ -133,13 +153,14 @@ class OpenWrtCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except Exception:  # noqa: BLE001 - a wrong service name must not stop the readings
             _LOGGER.warning("Could not send the new-device notification through %s", service)
 
-    async def async_run(self, action: Callable[..., Any], *args: Any) -> None:
+    async def async_run(self, action: Callable[..., Any], *args: Any) -> Any:
         """Run a blocking router action, then read the new state."""
         try:
-            await self.hass.async_add_executor_job(action, *args)
+            result = await self.hass.async_add_executor_job(action, *args)
         except Exception as err:  # noqa: BLE001 - shown to the user as is
             raise HomeAssistantError(str(err)) from err
         await self.async_request_refresh()
+        return result
 
     @property
     def main(self) -> dict[str, Any]:

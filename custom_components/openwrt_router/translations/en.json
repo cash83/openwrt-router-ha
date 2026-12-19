@@ -82,14 +82,93 @@
           "description": "Only needed with more than one OpenWrt network."
         }
       }
+    },
+    "limit_client": {
+      "name": "Limit a client's speed",
+      "description": "Caps how fast one device can download and upload (GL.iNet routers).",
+      "fields": {
+        "mac": {
+          "name": "Hardware address",
+          "description": "Address of the client."
+        },
+        "down": {
+          "name": "Download",
+          "description": "0 for no limit."
+        },
+        "up": {
+          "name": "Upload",
+          "description": "0 for no limit."
+        },
+        "entry_id": {
+          "name": "Network",
+          "description": "Only needed with more than one GL.iNet router."
+        }
+      }
+    },
+    "send_sms": {
+      "name": "Send a text message",
+      "description": "Sends a text message with the router's SIM (GL.iNet routers with a modem).",
+      "fields": {
+        "number": {
+          "name": "Phone number",
+          "description": "Who receives it."
+        },
+        "text": {
+          "name": "Text",
+          "description": "What to write."
+        },
+        "entry_id": {
+          "name": "Network",
+          "description": "Only needed with more than one GL.iNet router."
+        }
+      }
+    },
+    "delete_sms": {
+      "name": "Delete text messages",
+      "description": "Deletes one message, or every message already read when no id is given.",
+      "fields": {
+        "id": {
+          "name": "Message id",
+          "description": "The id attribute of the last message sensor, or of the event."
+        },
+        "entry_id": {
+          "name": "Network",
+          "description": "Only needed with more than one GL.iNet router."
+        }
+      }
+    },
+    "set_bands": {
+      "name": "Choose mobile bands",
+      "description": "Chooses 4G or 5G and which bands the modem may use. What is left out stays as it is.",
+      "fields": {
+        "mode": {
+          "name": "Network mode",
+          "description": "Auto, 5G or 4G."
+        },
+        "locked": {
+          "name": "Use only the chosen bands",
+          "description": "Off lets the modem use every band."
+        },
+        "lte": {
+          "name": "4G bands",
+          "description": "Numbers with commas between them, or all."
+        },
+        "nr_nsa": {
+          "name": "5G NSA bands",
+          "description": "5G that works next to 4G. Numbers, or all."
+        },
+        "nr_sa": {
+          "name": "5G SA bands",
+          "description": "5G on its own. Numbers, or all."
+        },
+        "entry_id": {
+          "name": "Network",
+          "description": "Only needed with more than one GL.iNet router."
+        }
+      }
     }
   },
   "entity": {
-    "text": {
-      "node_name": {
-        "name": "Name"
-      }
-    },
     "sensor": {
       "public_ip": {
         "name": "Public IP"
@@ -174,6 +253,69 @@
       },
       "client_node": {
         "name": "Connected to"
+      },
+      "modem_operator": {
+        "name": "Operator"
+      },
+      "modem_technology": {
+        "name": "Network type"
+      },
+      "modem_signal": {
+        "name": "Signal"
+      },
+      "modem_bands": {
+        "name": "Bands in use"
+      },
+      "modem_bandwidth": {
+        "name": "Combined bandwidth"
+      },
+      "modem_rsrp": {
+        "name": "Main cell RSRP"
+      },
+      "modem_rsrq": {
+        "name": "Main cell RSRQ"
+      },
+      "modem_sinr": {
+        "name": "Main cell SINR"
+      },
+      "modem_rssi": {
+        "name": "Main cell RSSI"
+      },
+      "modem_rsrp_5g": {
+        "name": "5G RSRP"
+      },
+      "modem_rsrq_5g": {
+        "name": "5G RSRQ"
+      },
+      "modem_sinr_5g": {
+        "name": "5G SINR"
+      },
+      "modem_ip": {
+        "name": "Mobile network IP"
+      },
+      "modem_cell_id": {
+        "name": "Cell ID"
+      },
+      "sim_data": {
+        "name": "SIM {slot} data used"
+      },
+      "sms_unread": {
+        "name": "Unread messages"
+      },
+      "sms_last": {
+        "name": "Last message"
+      },
+      "plugin_updates": {
+        "name": "Plug-in updates"
+      },
+      "storage_free": {
+        "name": "Free disk space"
+      },
+      "cpu_temperature": {
+        "name": "Processor temperature"
+      },
+      "fan_speed": {
+        "name": "Fan speed"
       }
     },
     "binary_sensor": {
@@ -182,6 +324,12 @@
       },
       "node_online": {
         "name": "Reachable"
+      },
+      "cellular_connected": {
+        "name": "Mobile network"
+      },
+      "way_out": {
+        "name": "Internet through {name}"
       }
     },
     "switch": {
@@ -192,18 +340,60 @@
         "name": "Wi-Fi {band}"
       },
       "wifi_hidden": {
-        "name": "Wi-Fi {band} unlisted network"
+        "name": "Wi-Fi {band} hidden network"
       },
       "wifi_isolate": {
-        "name": "Wi-Fi {band} user isolation"
+        "name": "Wi-Fi {band} isolate devices"
       },
       "client_internet": {
         "name": "Internet access"
+      },
+      "wifi_guest": {
+        "name": "Guest Wi-Fi {band}"
+      },
+      "cellular": {
+        "name": "Mobile connection"
+      },
+      "band_lock": {
+        "name": "Use only the chosen bands"
+      },
+      "sim_failover": {
+        "name": "Switch SIM when the network is lost"
+      },
+      "service_adguard": {
+        "name": "AdGuard Home"
+      },
+      "service_tor": {
+        "name": "Tor"
+      },
+      "service_tailscale": {
+        "name": "Tailscale"
+      },
+      "service_ddns": {
+        "name": "Dynamic DNS"
+      },
+      "service_upnp": {
+        "name": "UPnP"
+      },
+      "service_goodcloud": {
+        "name": "GoodCloud"
+      },
+      "service_goodpas": {
+        "name": "GoodPAS"
+      },
+      "service_nas": {
+        "name": "Network storage {name}"
+      },
+      "service_wireguard_server": {
+        "name": "WireGuard server"
+      },
+      "vpn_tunnel": {
+        "name": "VPN {name}"
       }
     },
     "select": {
       "wifi_mode": {
-        "name": "Wi-Fi {band} mode"
+        "name": "Wi-Fi {band} standard"
       },
       "wifi_width": {
         "name": "Wi-Fi {band} channel width"
@@ -213,11 +403,44 @@
       },
       "wifi_channel": {
         "name": "Wi-Fi {band} channel"
+      },
+      "network_mode": {
+        "name": "Network mode"
+      },
+      "active_sim": {
+        "name": "SIM in use"
+      }
+    },
+    "text": {
+      "bands_lte": {
+        "name": "4G bands"
+      },
+      "bands_nsa": {
+        "name": "5G NSA bands"
+      },
+      "bands_sa": {
+        "name": "5G SA bands"
+      }
+    },
+    "number": {
+      "fan_starts_at": {
+        "name": "Fan starts at"
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Firmware"
       }
     },
     "button": {
       "restart_radio": {
         "name": "Restart Wi-Fi {band} radio"
+      },
+      "restart_modem": {
+        "name": "Restart modem"
+      },
+      "delete_read_sms": {
+        "name": "Delete read messages"
       }
     }
   }

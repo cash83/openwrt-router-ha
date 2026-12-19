@@ -10,7 +10,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import BAND_LABEL
 from .coordinator import OpenWrtCoordinator
-from .entity import NodeEntity
+from .entity import ModemEntity, NodeEntity, has_modem
 
 
 async def async_setup_entry(
@@ -21,7 +21,34 @@ async def async_setup_entry(
     for node_id, node in coordinator.data["nodes"].items():
         entities.append(RebootButton(coordinator, node_id))
         entities += [RestartRadioButton(coordinator, node_id, band) for band in node["radios"]]
+    if has_modem(coordinator):
+        entities.append(RestartModemButton(coordinator))
+        if (coordinator.data.get("glinet") or {}).get("sms") is not None:
+            entities.append(DeleteReadSmsButton(coordinator))
     async_add_entities(entities)
+
+
+class RestartModemButton(ModemEntity, ButtonEntity):
+    _attr_translation_key = "restart_modem"
+    _attr_device_class = ButtonDeviceClass.RESTART
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: OpenWrtCoordinator) -> None:
+        super().__init__(coordinator, "restart")
+
+    async def async_press(self) -> None:
+        await self.coordinator.async_run(self.coordinator.api.glinet.restart_modem)
+
+
+class DeleteReadSmsButton(ModemEntity, ButtonEntity):
+    _attr_translation_key = "delete_read_sms"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: OpenWrtCoordinator) -> None:
+        super().__init__(coordinator, "delete_read_sms")
+
+    async def async_press(self) -> None:
+        await self.coordinator.async_run(self.coordinator.api.glinet.delete_sms)
 
 
 class RebootButton(NodeEntity, ButtonEntity):

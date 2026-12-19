@@ -57,6 +57,50 @@ class NodeEntity(CoordinatorEntity[OpenWrtCoordinator]):
         return super().available and node is not None and node["online"]
 
 
+class GlinetEntity(NodeEntity):
+    """An entity fed by the router's own GL.iNet interface."""
+
+    def __init__(self, coordinator: OpenWrtCoordinator, key: str) -> None:
+        super().__init__(coordinator, coordinator.data["main"], f"gl_{key}")
+
+    @property
+    def glinet(self) -> dict[str, Any]:
+        return self.coordinator.data.get("glinet") or {}
+
+    @property
+    def available(self) -> bool:
+        return super().available and bool(self.glinet)
+
+
+class ModemEntity(GlinetEntity):
+    """An entity of the cellular modem, which gets a device of its own."""
+
+    def __init__(self, coordinator: OpenWrtCoordinator, key: str) -> None:
+        super().__init__(coordinator, f"modem_{key}")
+        node = coordinator.data["nodes"][self._node_id]
+        modem = self.modem
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{node['id']}_modem")},
+            manufacturer=modem.get("vendor"),
+            model=modem.get("name"),
+            name=f"{node['name']} 5G",
+            sw_version=modem.get("version"),
+            via_device=(DOMAIN, node["id"]),
+        )
+
+    @property
+    def modem(self) -> dict[str, Any]:
+        return self.glinet.get("modem") or {}
+
+    @property
+    def available(self) -> bool:
+        return super().available and bool(self.modem)
+
+
+def has_modem(coordinator: OpenWrtCoordinator) -> bool:
+    return bool((coordinator.data.get("glinet") or {}).get("modem"))
+
+
 class ClientEntity(CoordinatorEntity[OpenWrtCoordinator]):
     """An entity that belongs to one tracked client."""
 

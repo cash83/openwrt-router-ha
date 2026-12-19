@@ -170,7 +170,13 @@ class OpenWrtApi:
         self._known_nodes: dict[str, dict[str, Any]] = {}
         self._led_snapshots: dict[str, dict[str, tuple[str, int]]] = {}
         self._public_ip: tuple[float, str] | None = None
+        # The router's GL.iNet side, set by glinet.attach() when it has one.
+        self.glinet: Any = None
         self.snapshot: dict[str, Any] = {}
+
+    def close(self) -> None:
+        """Let go of the connections kept open to the routers."""
+        self._http.close()
 
     # ------------------------------------------------------------------ rpc
 
@@ -263,6 +269,9 @@ class OpenWrtApi:
             "unique_id": mac12(device.get("macaddr")) or self.base_url,
         }
 
+    def _is_glinet(self, base: str) -> bool:
+        return self.glinet is not None and base == self.base_url
+
     # ------------------------------------------------------------- one node
 
     def _radios(self, base: str) -> dict[str, dict[str, Any]]:
@@ -336,7 +345,7 @@ class OpenWrtApi:
                     "tx_power": dict(TX_POWER_OPTIONS),
                 },
             }
-        return radios
+        return self.glinet.overlay(radios) if self._is_glinet(base) else radios
 
     def _max_tx_power(self, ifname: str | None, base: str) -> int | None:
         if not ifname:
@@ -389,6 +398,9 @@ class OpenWrtApi:
         lan_device = self.call("network.device", "status", {"name": "br-lan"}, base=base) or {}
         label = next((radios[b]["bssid"] for b in BANDS if b in radios and radios[b]["bssid"]), "")
         node_id = label or mac_colon(lan_device.get("macaddr"))
+        if self._is_glinet(base):
+            # The vendor's Wi-Fi driver drops its address with the radio off.
+            node_id = mac_colon(lan_device.get("macaddr")) or label
         if not node_id:
             raise OpenWrtError(f"{base} reports no hardware address")
 
@@ -505,8 +517,11 @@ class OpenWrtApi:
     def collect(self) -> dict[str, Any]:
         """Read the whole network. Raises when the main router does not answer."""
         now = time.monotonic()
+        extra = self._collect_glinet()
         main_address = urllib.parse.urlsplit(self.base_url).hostname or self.base_url
         main, stations = self._node(main_address, self.base_url, True)
+        if extra and isinstance(extra.get("led"), bool):
+            main["leds"] = extra["led"]
         nodes = {main["id"]: main}
 
         for address, node_base in self._discover().items():
@@ -537,6 +552,8 @@ class OpenWrtApi:
             for item in (self.call("network.interface", "dump") or {}).get("interface") or []
         }
         wan, lan = interfaces.get("wan") or {}, interfaces.get("lan") or {}
+        if not wan.get("up"):
+            wan = self._way_out(interfaces) or wan
         wan_device = (
             self.call("network.device", "status", {"name": wan.get("l3_device") or "eth0"}) or {}
         )
@@ -645,6 +662,8 @@ class OpenWrtApi:
             }
         for gone in set(self._bytes) - set(best):
             self._bytes.pop(gone, None)
+        if extra:
+            self._merge_glinet_clients(clients, own, main, reserved)
 
         for node in nodes.values():
             members = [c for c in clients.values() if c["node_id"] == node["id"]]
@@ -709,8 +728,53 @@ class OpenWrtApi:
                 "top_down": top_down and {k: top_down[k] for k in ("name", "mac", "down")},
                 "top_up": top_up and {k: top_up[k] for k in ("name", "mac", "up")},
             },
+            "glinet": extra,
         }
         return self.snapshot
+
+    @staticmethod
+    def _way_out(interfaces: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+        """The interface that really leads out, when that is not "wan"."""
+        ways = [
+            (route.get("metric") or item.get("metric") or 0, name)
+            for name, item in interfaces.items() if item.get("up")
+            for route in item.get("route") or [] if route.get("target") == "0.0.0.0"
+            and not route.get("mask")
+        ]
+        return interfaces[min(ways)[1]] if ways else None
+
+    def _collect_glinet(self) -> dict[str, Any] | None:
+        if self.glinet is None:
+            return None
+        try:
+            return self.glinet.collect()
+        except Exception as err:  # noqa: BLE001 - the OpenWrt side works without it
+            _LOGGER.warning("The router's GL.iNet side did not answer: %s", err)
+            return None
+
+    def _merge_glinet_clients(
+        self, clients: dict[str, dict[str, Any]], own: set[str], main: dict[str, Any],
+        reserved: dict[str, dict[str, Any]],
+    ) -> None:
+        """Add what the router counts by itself: it also knows the traffic of wired devices."""
+        for item in self.glinet.clients():
+            key = mac12(item["mac"])
+            if len(key) != 12 or key in own:
+                continue
+            known = clients.get(key)
+            if known is None:
+                known = clients[key] = {
+                    "mac": mac_colon(key), "name": mac_colon(key), "named": False,
+                    "ip": item["ip"], "node_id": main["id"], "node": main["name"],
+                    "ifname": None, "signal": None, "connected": None,
+                    "static_ip": (reserved.get(key) or {}).get("ip"),
+                }
+            if item["name"] and item["name"] != "*":
+                known.update(name=item["name"], named=True)
+            if known.get("signal") is None:
+                known.update(band=item["band"], connection=BAND_LABEL.get(item["band"], "Ethernet"))
+            known.update({k: item[k] for k in (
+                "up", "down", "used_up", "used_down", "blocked", "limit_up", "limit_down")})
 
     # --------------------------------------------------------------- actions
 
@@ -853,6 +917,11 @@ class OpenWrtApi:
 
     def restart_radio(self, node_id: str, band: str) -> None:
         base = self._base(node_id)
+        if self._is_glinet(base):
+            self.glinet.set_radio(band, "enabled", False)
+            time.sleep(4)
+            self.glinet.set_radio(band, "enabled", True)
+            return
         radio = self._radios(base).get(band)
         if not radio:
             raise OpenWrtError(f"no {band} radio on this node")
@@ -871,9 +940,13 @@ class OpenWrtApi:
         # settings would not find each other again.
         written = []
         errors = []
+        through_panel = False
         for target in targets:
             try:
                 base = self._base(target)
+                if self._is_glinet(base):
+                    through_panel = True
+                    continue
                 written.append((target, base, self._write_radio(base, band, setting, value)))
             except Exception as err:  # noqa: BLE001
                 errors.append(f"{target}: {err}")
@@ -897,6 +970,8 @@ class OpenWrtApi:
                 # The setting is saved; a node that stopped answering while its
                 # radio restarts takes it up on its own.
                 _LOGGER.debug("%s did not confirm the radio restart: %s", target, err)
+        if through_panel:
+            self.glinet.set_radio(band, setting, value)
         if errors:
             raise OpenWrtError("; ".join(errors))
 
@@ -975,6 +1050,9 @@ class OpenWrtApi:
         key = mac12(mac)
         if len(key) != 12:
             raise OpenWrtError("not a hardware address")
+        if self.glinet is not None:
+            self.glinet.block_client(mac_colon(key), blocked)
+            return
         section = f"{BLOCK_RULE_PREFIX}{key}"
         self.call("uci", "delete", {"config": "firewall", "section": section})
         if blocked:
@@ -1115,6 +1193,9 @@ class OpenWrtApi:
 
     def set_leds(self, node_id: str, enabled: bool) -> None:
         base = self._base(node_id)
+        if self._is_glinet(base):
+            self.glinet.set_led(enabled)
+            return
         leds = self.call("luci", "getLEDs", base=base, strict=True)
 
         def write(name: str, attribute: str, text: str) -> None:

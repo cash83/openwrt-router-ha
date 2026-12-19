@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import voluptuous as vol
 from homeassistant.components import frontend, websocket_api
@@ -20,8 +20,10 @@ from homeassistant.exceptions import (
 )
 from homeassistant.helpers import config_validation as cv
 
+from . import glinet
 from .api import RADIO_SETTINGS, OpenWrtApi
 from .const import (
+    CONF_GLINET,
     CONF_SHOW_PANEL,
     CONF_TRACK_ALL,
     DOMAIN,
@@ -32,7 +34,11 @@ from .const import (
     PANEL_STATIC_URL,
     PANEL_URL_PATH,
     SERVICE_BLOCK,
+    SERVICE_DELETE_SMS,
     SERVICE_KICK,
+    SERVICE_LIMIT,
+    SERVICE_SEND_SMS,
+    SERVICE_SET_BANDS,
 )
 from .coordinator import OpenWrtCoordinator
 from .passthrough import allowed
@@ -46,6 +52,8 @@ PLATFORMS = [
     Platform.SELECT,
     Platform.BUTTON,
     Platform.TEXT,
+    Platform.NUMBER,
+    Platform.UPDATE,
     Platform.DEVICE_TRACKER,
 ]
 
@@ -60,7 +68,10 @@ def _coordinators(hass: HomeAssistant) -> dict[str, OpenWrtCoordinator]:
     }
 
 
-def _pick(hass: HomeAssistant, entry_id: str | None) -> OpenWrtCoordinator:
+def _pick(
+    hass: HomeAssistant, entry_id: str | None, node: str | None = None
+) -> OpenWrtCoordinator:
+    """The network a command is for: the one named, else the one that has the node."""
     coordinators = _coordinators(hass)
     if entry_id:
         if entry_id not in coordinators:
@@ -68,18 +79,39 @@ def _pick(hass: HomeAssistant, entry_id: str | None) -> OpenWrtCoordinator:
         return coordinators[entry_id]
     if not coordinators:
         raise HomeAssistantError("No OpenWrt network is set up")
-    return next(iter(coordinators.values()))
+    owner = (c for c in coordinators.values() if node and node in (c.data or {}).get("nodes", {}))
+    return next(owner, next(iter(coordinators.values())))
+
+
+def _pick_glinet(hass: HomeAssistant, entry_id: str | None) -> OpenWrtCoordinator:
+    """The network a GL.iNet command is for: the one whose main router is a GL.iNet."""
+    if entry_id:
+        coordinator = _pick(hass, entry_id)
+        if coordinator.api.glinet is not None:
+            return coordinator
+    else:
+        for coordinator in _coordinators(hass).values():
+            if coordinator.api.glinet is not None:
+                return coordinator
+    raise HomeAssistantError("This needs a GL.iNet router")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     api = OpenWrtApi(entry.data[CONF_HOST], entry.data[CONF_USERNAME], entry.data[CONF_PASSWORD])
     api.auto_rights = True
     try:
+        has_glinet = await hass.async_add_executor_job(glinet.attach, api)
+        if not has_glinet and entry.data.get(CONF_GLINET):
+            # Going on without it would drop every modem entity until a reload.
+            raise glinet.GlinetError("its GL.iNet side is not up yet")
         authenticated = await hass.async_add_executor_job(api.authenticate)
     except Exception as err:  # noqa: BLE001
         raise ConfigEntryNotReady(f"OpenWrt router at {entry.data[CONF_HOST]} did not answer") from err
     if not authenticated:
         raise ConfigEntryAuthFailed("The router refused the user name or the password")
+
+    if has_glinet and not entry.data.get(CONF_GLINET):
+        hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_GLINET: True})
 
     coordinator = OpenWrtCoordinator(hass, entry, api)
     await coordinator.async_config_entry_first_refresh()
@@ -93,6 +125,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # with "track every client" on, a new client does, build them again.
     known_nodes = set(coordinator.data["nodes"])
     known_clients = set(coordinator.data["clients"])
+    known_features = glinet.features(coordinator.data.get("glinet"))
     track_all = bool(entry.options.get(CONF_TRACK_ALL))
 
     @callback
@@ -100,6 +133,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if not coordinator.last_update_success:
             return
         grown = set(coordinator.data["nodes"]) - known_nodes
+        grown |= glinet.features(coordinator.data.get("glinet")) - known_features
         if track_all:
             grown |= set(coordinator.data["clients"]) - known_clients
         if grown:
@@ -117,6 +151,7 @@ async def _async_reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
+        await hass.async_add_executor_job(entry.runtime_data.api.close)
         entry.runtime_data = None
         await _async_sync_panel(hass)
     return unloaded
@@ -170,8 +205,11 @@ async def _async_setup_shared(hass: HomeAssistant) -> None:
         ),
     )
 
+    _register_glinet_services(hass)
+
     websocket_api.async_register_command(hass, ws_snapshot)
     websocket_api.async_register_command(hass, ws_action)
+    websocket_api.async_register_command(hass, ws_glinet)
     websocket_api.async_register_command(hass, ws_ubus)
     websocket_api.async_register_command(hass, ws_backup)
     websocket_api.async_register_command(hass, ws_restore)
@@ -181,6 +219,68 @@ async def _async_setup_shared(hass: HomeAssistant) -> None:
             StaticPathConfig(PANEL_STATIC_URL, str(Path(__file__).parent / PANEL_FILE), False),
             StaticPathConfig(PAGES_STATIC_URL, str(Path(__file__).parent / PAGES_FILE), False),
         ]
+    )
+
+
+def _register_glinet_services(hass: HomeAssistant) -> None:
+    """Commands only a GL.iNet router understands."""
+
+    def register(
+        name: str, action: str, fields: dict,
+        arguments: Callable[[OpenWrtCoordinator, dict[str, Any]], dict[str, Any]],
+    ) -> None:
+        async def handle(call: ServiceCall) -> None:
+            data = dict(call.data)
+            coordinator = _pick_glinet(hass, data.pop("entry_id", None))
+            await coordinator.async_run(
+                coordinator.api.glinet.perform, action, arguments(coordinator, data)
+            )
+
+        hass.services.async_register(
+            DOMAIN, name, handle, vol.Schema({**fields, vol.Optional("entry_id"): cv.string})
+        )
+
+    def bands(coordinator: OpenWrtCoordinator, data: dict[str, Any]) -> dict[str, Any]:
+        modem = (coordinator.data.get("glinet") or {}).get("modem") or {}
+        supported = (modem.get("bands") or {}).get("supported") or {}
+        groups = {"lte": "LTE", "nr_nsa": "NR-NSA", "nr_sa": "NR-SA"}
+        try:
+            chosen = {
+                group: glinet.parse_bands(data[field], supported.get(group) or [])
+                for field, group in groups.items() if field in data
+            }
+        except glinet.GlinetError as err:
+            raise HomeAssistantError(str(err)) from err
+        return {"mode": data.get("mode"), "locked": data.get("locked"), "bands": chosen or None}
+
+    def as_given(_coordinator: OpenWrtCoordinator, data: dict[str, Any]) -> dict[str, Any]:
+        return data
+
+    speed = vol.All(vol.Coerce(float), vol.Range(min=0, max=10000))
+    register(
+        SERVICE_SET_BANDS, "bands",
+        {
+            vol.Optional("mode"): vol.In(list(glinet.NETWORK_MODES)),
+            vol.Optional("locked"): cv.boolean,
+            vol.Optional("lte"): cv.string,
+            vol.Optional("nr_nsa"): cv.string,
+            vol.Optional("nr_sa"): cv.string,
+        },
+        bands,
+    )
+    register(
+        SERVICE_SEND_SMS, "send_sms",
+        {vol.Required("number"): cv.string, vol.Required("text"): cv.string}, as_given,
+    )
+    register(SERVICE_DELETE_SMS, "delete_sms", {vol.Optional("id"): cv.string}, as_given)
+    register(
+        SERVICE_LIMIT, "limit",
+        {
+            vol.Required("mac"): cv.string,
+            vol.Optional("down", default=0): speed,
+            vol.Optional("up", default=0): speed,
+        },
+        as_given,
     )
 
 
@@ -283,7 +383,7 @@ async def ws_action(
 ) -> None:
     """One of the things the panel can do to the network."""
     try:
-        coordinator = _pick(hass, msg.get("entry_id"))
+        coordinator = _pick(hass, msg.get("entry_id"), msg.get("node"))
         api = coordinator.api
         action = msg["action"]
         if action == "refresh":
@@ -318,6 +418,31 @@ async def ws_action(
 
 @websocket_api.websocket_command(
     {
+        vol.Required("type"): f"{DOMAIN}/glinet",
+        vol.Required("action"): str,
+        vol.Optional("args"): dict,
+        vol.Optional("entry_id"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_glinet(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Modem, bands, text messages and add-on services, from the panel or the app."""
+    try:
+        coordinator = _pick_glinet(hass, msg.get("entry_id"))
+        result = await coordinator.async_run(
+            coordinator.api.glinet.perform, msg["action"], msg.get("args") or {}
+        )
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "failed", str(err))
+        return
+    connection.send_result(msg["id"], {"ok": True, "result": result})
+
+
+@websocket_api.websocket_command(
+    {
         vol.Required("type"): f"{DOMAIN}/ubus",
         vol.Required("node"): str,
         vol.Required("object"): str,
@@ -338,7 +463,7 @@ async def ws_ubus(
         )
         return
     try:
-        coordinator = _pick(hass, msg.get("entry_id"))
+        coordinator = _pick(hass, msg.get("entry_id"), msg.get("node"))
         result = await hass.async_add_executor_job(
             coordinator.api.passthrough, msg["node"], msg["object"], msg["method"], msg.get("args")
         )
@@ -362,7 +487,7 @@ async def ws_backup(
 ) -> None:
     """A node's configuration archive, for the app to save on the phone."""
     try:
-        coordinator = _pick(hass, msg.get("entry_id"))
+        coordinator = _pick(hass, msg.get("entry_id"), msg.get("node"))
         archive = await hass.async_add_executor_job(coordinator.api.backup, msg["node"])
     except Exception as err:  # noqa: BLE001 - shown to the user as is
         connection.send_error(msg["id"], "failed", str(err))
@@ -385,7 +510,7 @@ async def ws_restore(
 ) -> None:
     """Put a configuration backup back on a node; the node restarts."""
     try:
-        coordinator = _pick(hass, msg.get("entry_id"))
+        coordinator = _pick(hass, msg.get("entry_id"), msg.get("node"))
         archive = base64.b64decode(msg["data"], validate=True)
         await hass.async_add_executor_job(coordinator.api.restore, msg["node"], archive)
     except Exception as err:  # noqa: BLE001 - shown to the user as is

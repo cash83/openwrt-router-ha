@@ -39,6 +39,31 @@ through `usteer` and use the same login.
   nodes, the Wi-Fi settings and the list of devices with quick actions. It loads nothing
   from the internet, so it opens the same way at home and through a VPN.
 
+## GL.iNet routers
+
+Routers with GL.iNet's own firmware (4.x) are recognised by themselves: add them like any
+other, with the address of their panel, the user `root` and the panel's password. Besides
+everything above you get, for what the router really offers:
+
+- **The modem**: operator, 4G/5G technology, signal, the cells in use with band, width,
+  RSRP, RSRQ and SINR, data used per SIM, connection on or off, restart.
+- **Bands and network mode**: Auto, 5G or 4G, and which 4G, 5G NSA and 5G SA bands the modem
+  may use. Choices that would leave it without a network are refused before they are sent.
+- **SIMs**: which one is in use, and switching by itself when the network is lost.
+- **Text messages**: read, write, delete; `openwrt_router_sms_received` is fired for each
+  new one.
+- **Wi-Fi** through the router's own settings, guest networks included.
+- **Devices** with their traffic, wired ones too, and a speed limit for each.
+- **Services**: AdGuard Home, Tor, Tailscale, dynamic DNS, UPnP, GoodCloud, GoodPAS (once it is
+  set up with a GL.iNet account), WireGuard server, VPN tunnels.
+- **Network storage**: sharing protocols, free space and ejecting the disks.
+- **Plug-ins**: how many can be updated; search, install, update and remove from the page.
+- **Fan, processor temperature, lights**, and whether a newer firmware is out.
+- **Services (actions)** `set_bands`, `send_sms`, `delete_sms` and `limit_client`.
+
+The GL.iNet account itself is linked from the router's panel only. A wrong password is tried
+once and then not again for half an hour, because the router locks the account after a few.
+
 ## Router side
 
 Each router needs LuCI (`uhttpd-mod-ubus`, `rpcd`, `luci-base`) and, to list the other
@@ -64,7 +89,7 @@ Then add "OpenWrt Router" from Settings > Devices & services.
 
 ## Development
 
-    python -m pytest tests            # no Home Assistant needed
+    python -m pytest tests            # no Home Assistant needed; with Node.js the app is checked too
     python tools/make_translations.py # after editing the texts
     python -m http.server 8770        # then open /preview/index.html
 
@@ -78,7 +103,8 @@ reach the network in two ways, chosen on its first screen:
   With the switch on, it asks Home Assistant for its Nabu Casa address and uses it when
   the home address does not answer.
 - **Router only**: address, user and password of the OpenWrt router; the app talks to
-  it directly (`assets/direct.js` mirrors `api.py`). Works on the home network or
+  it directly (`assets/direct.js` mirrors `api.py`, `assets/glinet.js` mirrors `glinet.py`).
+  Works on the home network or
   through a VPN. The public IP is asked by the router itself (needs the rights file).
 
 The ready-made APK is attached to each [release](https://github.com/cash83/openwrt-router-ha/releases).
