@@ -46,6 +46,12 @@ const TEXT = {
     storage: "Archiviazione di rete", storageOn: "Attiva l'archiviazione di rete", diskFree: "{free} liberi di {total}", usbDisk: "Disco USB", sdCard: "Scheda SD", eject: "Espelli", askEject: "Espellere {name}? Chi lo sta usando perde l'accesso; dopo lo puoi staccare.",
     plugins: "Plug-in", pluginCount: "{installed} installati, {updates} da aggiornare", pluginSearch: "Cerca un pacchetto", pluginNone: "Nessun pacchetto.", pluginUpToDate: "Tutto aggiornato. Cerca un pacchetto per installarlo o toglierlo.", install: "Installa", updateOne: "Aggiorna", refreshList: "Aggiorna l'elenco",
     askInstall: "Installare {name} sul router? Ci può volere qualche minuto.", askUpdate: "Aggiornare {name} sul router? Ci può volere qualche minuto.", askRemove: "Togliere {name} dal router? Le sue funzioni smettono di andare.",
+    open: "Apri", connect: "Collega", setUp: "Imposta", routerPanel: "Pannello del router", dns: "DNS",
+    dnsModes: { auto: "Automatico: quello dell'operatore", manual: "Scelto a mano", secure: "Cifrato", proxy: "Proxy DNS", adguard: "Passa da AdGuard Home" },
+    accountStates: { login: "Da collegare al tuo account", approval: "Da approvare nella pagina di Tailscale", connecting: "Si sta collegando…", connected: "Collegato" },
+    accountWait: "Chiedo il collegamento al router. Può volerci mezzo minuto…", accountOpen: "Apri la pagina di accesso",
+    accountText: "Entra con il tuo account {name} e conferma il router, poi torna qui. Il collegamento vale solo per questo router: non darlo ad altri.",
+    zerotierNeed: "Serve l'ID della tua rete", zerotierText: "Lo trovi sul sito di ZeroTier, dove crei la rete. Dopo aver collegato il router, autorizzalo lì.", zerotierId: "ID della rete, 16 caratteri", zerotierSite: "Apri il sito di ZeroTier", badZerotier: "L'ID della rete ha 16 caratteri: cifre e lettere dalla A alla F.",
   },
   en: {
     title: "Home Wi-Fi", online: "Internet is up", offline: "No internet",
@@ -89,6 +95,12 @@ const TEXT = {
     storage: "Network storage", storageOn: "Turn on network storage", diskFree: "{free} free of {total}", usbDisk: "USB disk", sdCard: "SD card", eject: "Eject", askEject: "Eject {name}? Anyone using it loses access; you can unplug it afterwards.",
     plugins: "Plug-ins", pluginCount: "{installed} installed, {updates} to update", pluginSearch: "Search for a package", pluginNone: "No packages.", pluginUpToDate: "Everything is up to date. Search for a package to install or remove it.", install: "Install", updateOne: "Update", refreshList: "Refresh the list",
     askInstall: "Install {name} on the router? It may take a few minutes.", askUpdate: "Update {name} on the router? It may take a few minutes.", askRemove: "Remove {name} from the router? What it does will stop working.",
+    open: "Open", connect: "Connect", setUp: "Set up", routerPanel: "Router's own panel", dns: "DNS",
+    dnsModes: { auto: "Automatic: your provider's", manual: "Chosen by hand", secure: "Encrypted", proxy: "DNS proxy", adguard: "Through AdGuard Home" },
+    accountStates: { login: "Not tied to your account yet", approval: "Waiting for approval on Tailscale's page", connecting: "Connecting…", connected: "Connected" },
+    accountWait: "Asking the router for the link. It can take half a minute…", accountOpen: "Open the sign-in page",
+    accountText: "Sign in with your {name} account and confirm the router, then come back here. The link is for this router only: do not share it.",
+    zerotierNeed: "Needs the ID of your network", zerotierText: "You find it on ZeroTier's site, where you create the network. Once the router has joined, authorise it there.", zerotierId: "Network ID, 16 characters", zerotierSite: "Open ZeroTier's site", badZerotier: "A network ID is 16 characters: digits and letters from A to F.",
   },
 };
 
@@ -129,7 +141,10 @@ const steps = (lit) => `<span class="bars ${lit >= 3 ? "ok" : lit === 2 ? "mid" 
 
 const GROUPS = ["LTE", "NR-NSA", "NR-SA"];
 const MODES = { AUTO: "Auto", NR5G: "5G", LTE: "4G" };
-const SERVICES = { adguard: "AdGuard Home", tor: "Tor", tailscale: "Tailscale", ddns: "DDNS", upnp: "UPnP", goodcloud: "GoodCloud", goodpas: "GoodPAS", wireguard_server: "WireGuard server" };
+const ZEROTIER_PAGE = "https://my.zerotier.com/";
+/** An address a browser can be sent to, or nothing. */
+const web = (url) => (/^https?:\/\/[^\s/]/.test(url || "") ? url : null);
+const SERVICES = { adguard: "AdGuard Home", tor: "Tor", tailscale: "Tailscale", zerotier: "ZeroTier", ddns: "DDNS", upnp: "UPnP", goodcloud: "GoodCloud", goodpas: "GoodPAS", wireguard_server: "WireGuard server" };
 const SHARES = { samba: "Samba", webdav: "WebDAV" };
 
 const rate = (mbit) => {
@@ -279,6 +294,8 @@ main.silent>:not(#networks):not(#hero){display:none}
 .btn.ghost{background:none;border:1px solid var(--line);color:inherit}
 .btn.danger{background:var(--low)}
 .btn.ghost.danger{background:none;border-color:var(--low);color:var(--low)}
+.mini{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:none;color:var(--accent);font:inherit;font-size:13px;text-decoration:none;cursor:pointer}
+a.btn{box-sizing:border-box;text-decoration:none}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));z-index:30;transform:translate(-50%,120px);
   max-width:92vw;padding:12px 18px;border-radius:99px;background:#222;color:#fff;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.4);transition:transform .2s}
@@ -585,13 +602,26 @@ class OpenWrtRouterPanel extends HTMLElement {
 
   _renderServices() {
     const t = this.t, gl = this.data.glinet || {}, box = this.shadowRoot.getElementById("services");
-    const row = (label, note, data, on) => `<div class="field"><label>${esc(label)}${note ? `<small>${esc(note)}</small>` : ""}</label>
+    const links = gl.links || {}, accounts = gl.accounts || {};
+    const named = (label, note) => `<label>${esc(label)}${note ? `<small>${esc(note)}</small>` : ""}</label>`;
+    const row = (label, note, data, on, more = "") => `<div class="field">${named(label, note)}${more}
         <button class="toggle small ${on ? "on" : ""}" ${data} data-value="${on ? "" : "1"}" aria-pressed="${!!on}"></button></div>`;
     const update = gl.update && gl.update.latest && gl.update.latest !== gl.update.installed
       ? `<div class="sub">${esc(t.newFirmware.replace("{version}", gl.update.latest))}</div>` : "";
+    const ask = (key, label) => `<button class="mini" data-do="account" data-service="${esc(key)}">${esc(label)}</button>`;
+    const note = (key) => {
+      const account = accounts[key];
+      if (account) return [t.accountStates[account.state], account.address].filter(Boolean).join(" · ");
+      return key === "ddns" && links.ddns ? links.ddns.replace("https://", "") : "";
+    };
+    const beside = (key) => {
+      if ((accounts[key] || {}).state === "login") return ask(key, t.connect);
+      return web(links[key]) ? `<a class="mini" href="${esc(links[key])}" target="_blank" rel="noopener noreferrer">${esc(key === "adguard" ? t.settings : t.open)}</a>` : "";
+    };
     const rows = Object.entries(gl.services || {}).map(([key, on]) => row(
       key.startsWith("nas_") ? `${t.storage} ${SHARES[key.slice(4)] || key.slice(4).toUpperCase()}` : SERVICES[key] || key,
-      "", `data-do="service" data-service="${esc(key)}"`, on))
+      note(key), `data-do="service" data-service="${esc(key)}"`, on, beside(key)))
+      .concat(accounts.zerotier ? `<div class="field">${named(SERVICES.zerotier, t.zerotierNeed)}${ask("zerotier", t.setUp)}</div>` : [])
       .concat((gl.tunnels || []).map((v) => row(v.name, t.vpn, `data-do="tunnel" data-id="${esc(v.id)}"`, v.enabled)));
     if (gl.fan) {
       rows.push(`<div class="field"><label for="fan">${esc(t.fan)} <b id="fan-value">${esc(gl.fan.starts_at)} °C</b><small>${esc(t.fanNow.replace("{rpm}", gl.fan.rpm).replace("{temp}", gl.temperature ?? "—"))}</small></label>
@@ -610,8 +640,36 @@ class OpenWrtRouterPanel extends HTMLElement {
       rows.push(`<button class="btn ghost" data-do="plugins">${esc(t.plugins)} · ${esc(
         t.pluginCount.replace("{installed}", gl.plugins.installed).replace("{updates}", gl.plugins.updates))}</button>`);
     }
+    if (gl.dns) rows.unshift(`<div class="field">${named(t.dns, t.dnsModes[gl.dns] || gl.dns)}</div>`);
+    if (web(links.panel)) rows.push(`<a class="btn ghost" href="${esc(links.panel)}" target="_blank" rel="noopener noreferrer">${esc(t.routerPanel)}</a>`);
     this.shadowRoot.getElementById("servicesTitle").hidden = box.hidden = !rows.length && !update;
     box.innerHTML = update + rows.join("");
+  }
+
+  /** Ties a service to the person's own account: they sign in on its site, not here. */
+  async _openAccount(service) {
+    const t = this.t, net = this.net, name = SERVICES[service] || service;
+    this._sheetMac = null;
+    this._pending = null;
+    if (service === "zerotier") {
+      return this._sheet(`<div class="grip"></div><h3>${esc(name)}</h3><p>${esc(t.zerotierText)}</p>
+        <input type="text" id="zerotier-id" placeholder="${esc(t.zerotierId)}" aria-label="${esc(t.zerotierId)}" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <a class="btn ghost" href="${ZEROTIER_PAGE}" target="_blank" rel="noopener noreferrer">${esc(t.zerotierSite)}</a>
+        <div class="pair"><button class="btn ghost" data-do="close">${esc(t.cancel)}</button><button class="btn" data-do="zerotier-go">${esc(t.connect)}</button></div>`);
+    }
+    const asked = this._accountAsked = {};
+    const show = (html) => this._accountAsked === asked && this._sheet(`<div class="grip"></div><h3>${esc(name)}</h3>${html}
+      <button class="btn ghost" data-do="close">${esc(t.close)}</button>`);
+    show(`<p>${esc(t.accountWait)}</p>`);
+    try {
+      const reply = await this._hass.callWS({ entry_id: net && net.entry_id, ...this._gl("account", { service }) });
+      if (!web(reply.result)) throw new Error("—");
+      show(`<p>${esc(t.accountText.replace("{name}", service === "goodcloud" ? "GL.iNet" : name))}</p>
+        <a class="btn" href="${esc(reply.result)}" target="_blank" rel="noopener noreferrer">${esc(t.accountOpen)}</a>`);
+    } catch (error) {
+      show(`<p>${esc(t.failed + (error.message || error))}</p>`);
+    }
+    return undefined;
   }
 
   /** The router's packages: the outdated ones, or whatever the person searches for. */
@@ -873,6 +931,7 @@ class OpenWrtRouterPanel extends HTMLElement {
   }
 
   _close() {
+    this._accountAsked = null;
     this._sheetMac = null;
     this._pending = null;
     this.shadowRoot.getElementById("veil").classList.remove("open");
@@ -987,6 +1046,13 @@ class OpenWrtRouterPanel extends HTMLElement {
       case "sms-delete": return this._ask(t.askDeleteSms.replace("{name}", d.name), this._gl("delete_sms", { id: d.id }), true);
       case "sms-clear": return this._ask(t.askClearSms, this._gl("delete_sms", {}), true);
       case "service": return this._act(this._gl("service", { service: d.service, enabled: on }));
+      case "account": return this._openAccount(d.service);
+      case "zerotier-go": {
+        const id = this.shadowRoot.getElementById("zerotier-id").value.trim();
+        if (!/^[0-9a-f]{16}$/i.test(id)) return this._toast(t.badZerotier, true);
+        this._close();
+        return this._act(this._gl("zerotier", { id }));
+      }
       case "tunnel": {
         const tunnel = this.data.glinet.tunnels.find((v) => String(v.id) === d.id);
         return tunnel && this._act(this._gl("tunnel", { id: tunnel.id, enabled: on }));

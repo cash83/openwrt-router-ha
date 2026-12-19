@@ -114,6 +114,11 @@ class Router:
             "led.get_config": {"led_enable": True},
             "adguardhome.get_config": {"enabled": False, "dns_enabled": True, "override_vpn": False},
             "tailscale.get_config": {"enabled": True, "lan_enabled": True, "wan_enabled": False},
+            "tailscale.get_status": {"status": 1},
+            "tailscale.get_auth_url": {"auth_url": "https://login.tailscale.com/a/prova"},
+            "zerotier.get_config": {"enabled": False, "id": "", "lan_enabled": True, "wan_enabled": False},
+            "cloud.get_bind_url": {"url": "https://www.goodcloud.xyz/bind?device=prova", "rebind": True},
+            "dns.get_config": {"mode": "auto", "manual_enable": False},
             "vpn-client.get_tunnel": {"tunnels": [{"tunnel_id": 7, "name": "Casa", "enabled": False}]},
             "upgrade.check_firmware_online": {"current_version": "4.11.0", "version_new": "4.12.0"},
             "black_white_list.get_config": {"mode": "black", "black_mac": []},
@@ -284,9 +289,55 @@ def test_one_reading_describes_modem_messages_and_services(router: Router) -> No
     assert data["services"] == {"adguard": False, "tailscale": True, "goodcloud": False,
                                 "goodpas": False, "nas_samba": True, "nas_dlna": False,
                                 "wireguard_server": False}
+    # Tailscale still wants an account, and ZeroTier a network: neither is hidden.
+    assert data["accounts"] == {"tailscale": {"state": "login", "address": None},
+                                "zerotier": {"state": "login", "address": None}}
+    assert data["links"] == {"panel": router.base, "tailscale": glinet.TAILSCALE_PAGE}
+    assert data["dns"] == "auto"
     assert data["tunnels"] == [{"id": 7, "name": "Casa", "enabled": False}]
     assert data["update"] == {"installed": "4.11.0", "latest": "4.12.0"}
     assert data["wans"]["modem_0001"]["online"] is True
+
+
+def test_services_that_are_on_lead_to_their_own_pages(router: Router, monkeypatch: Any) -> None:
+    router.replies.update({
+        "system.get_info": {**router.replies["system.get_info"], "ddns": "ab12345"},
+        "adguardhome.get_config": {"enabled": True}, "ddns.get_config": {"enable_ddns": True},
+        "tailscale.get_status": {"status": 3, "address_v4": "100.64.0.1"},
+        "zerotier.get_config": {"enabled": True, "id": "0123456789abcdef"},
+        "dns.get_config": {"mode": "secure", "manual_enable": True}})
+    monkeypatch.setitem(TOPICS, "cloud.status", {
+        "cloud_enable": True, "username": "prova", "cloud_url": "https://www.goodcloud.xyz",
+        "aw_url": "javascript:alert(1)"})
+    data = _client(router).collect()
+    assert data["links"] == {
+        "panel": router.base, "adguard": "http://127.0.0.1:3000", "tailscale": glinet.TAILSCALE_PAGE,
+        "zerotier": glinet.ZEROTIER_PAGE, "ddns": "https://ab12345.glddns.com",
+        "goodcloud": "https://www.goodcloud.xyz"}  # and never an address that is not a page
+    assert data["accounts"] == {"tailscale": {"state": "connected", "address": "100.64.0.1"},
+                                "goodcloud": {"state": "connected", "address": None}}
+    assert data["services"]["zerotier"] is True
+    assert data["dns"] == "adguard"
+    router.replies["adguardhome.get_config"] = {"enabled": False}
+    assert _client(router).collect()["dns"] == "secure"
+
+
+def test_accounts_are_tied_on_the_service_s_own_page(router: Router) -> None:
+    client = _client(router)
+    client.collect()
+    assert client.perform("account", {"service": "tailscale"}) == "https://login.tailscale.com/a/prova"
+    assert client.perform("account", {"service": "goodcloud"}) == (
+        "https://www.goodcloud.xyz/bind?device=prova&type=3")
+    router.replies["tailscale.get_auth_url"] = {}
+    for service in ("tailscale", "tor"):
+        with pytest.raises(glinet.GlinetError):
+            client.perform("account", {"service": service})
+    with pytest.raises(glinet.GlinetError):
+        client.perform("zerotier", {"id": "troppo corto"})
+    assert router.changes == []
+    client.perform("zerotier", {"id": " 0123456789ABCDEF "})
+    assert router.changes == [("zerotier.set_config", {
+        "enabled": True, "id": "0123456789abcdef", "lan_enabled": True, "wan_enabled": False})]
 
 
 def test_an_expired_session_is_opened_again_once(router: Router) -> None:

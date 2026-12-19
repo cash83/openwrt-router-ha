@@ -58,10 +58,14 @@ async function many(routers, commands) {
   const router = new DirectRouter(base, "root", "prova", http, null, () => proof);
   const accepted = await router.authenticate();
   const reply = await router.handle({ type: "openwrt_router/snapshot" });
-  const outcomes = [];
+  const outcomes = [], addresses = [];
   for (const command of JSON.parse(commands)) {
-    try { await router.handle(command); outcomes.push("ok"); } catch (error) { outcomes.push("refused: " + error.message); }
+    try {
+      const { result } = await router.handle(command);
+      outcomes.push("ok");
+      if (command.action === "account") addresses.push(result);
+    } catch (error) { outcomes.push("refused: " + error.message); }
   }
-  process.stdout.write(JSON.stringify({ accepted, glinet: Boolean(router.glinet), data: reply.networks[0].data, outcomes }));
+  process.stdout.write(JSON.stringify({ accepted, glinet: Boolean(router.glinet), data: reply.networks[0].data, outcomes, addresses }));
   process.exit(0);
 })().catch((error) => { process.stderr.write(String(error.stack)); process.exit(1); });

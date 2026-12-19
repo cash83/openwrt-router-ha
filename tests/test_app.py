@@ -53,6 +53,8 @@ COMMANDS: list[tuple[str, dict[str, Any]]] = [
     ("eject", {"id": "sda1"}), ("eject", {"id": "sdz9"}), ("plugins", {"search": "nano"}),
     ("install_plugin", {"name": "nano"}), ("install_plugin", {"name": "boh"}),
     ("remove_plugin", {"name": "htop"}), ("remove_plugin", {"name": "base-files"}), ("refresh_plugins", {}),
+    ("account", {"service": "tailscale"}), ("account", {"service": "goodcloud"}), ("account", {"service": "tor"}),
+    ("zerotier", {"id": "0123456789ABCDEF"}), ("zerotier", {"id": "casa"}),
     ("constructor", {}),
 ]
 RADIO: list[tuple[str, Any]] = [
@@ -118,6 +120,7 @@ def test_the_app_and_the_integration_agree(router: Router, monkeypatch: Any) -> 
     assert {"down", "up", "used_down", "limit_down", "blocked", "name"} <= set(ours)
     assert [o == "ok" for o in said["outcomes"]] == outcomes, said["outcomes"]
     assert router.changes == expected
+    assert said["addresses"] == [client.glinet.account_page(s) for s in ("tailscale", "goodcloud")]
 
 
 def test_a_wrong_password_leaves_the_rest_of_the_app_working(router: Router) -> None:  # noqa: F811

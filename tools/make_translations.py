@@ -79,6 +79,7 @@ ENTITIES = {
         "service_adguard": ("AdGuard Home", "AdGuard Home"),
         "service_tor": ("Tor", "Tor"),
         "service_tailscale": ("Tailscale", "Tailscale"),
+        "service_zerotier": ("ZeroTier", "ZeroTier"),
         "service_ddns": ("Dynamic DNS", "DNS dinamico"),
         "service_upnp": ("UPnP", "UPnP"),
         "service_goodcloud": ("GoodCloud", "GoodCloud"),

@@ -22,10 +22,21 @@
     adguard: ["adguardhome", "enabled", ["dns_enabled", "override_vpn"]],
     tor: ["tor", "enable", ["manual", "countries"]],
     tailscale: ["tailscale", "enabled", ["exit_node_ip", "run_exit_node", "wan_enabled", "lan_enabled", "masq"]],
+    zerotier: ["zerotier", "enabled", ["id", "lan_enabled", "wan_enabled"]],
     ddns: ["ddns", "enable_ddns", []],
     upnp: ["upnp", "enabled", ["policy_mode", "rules"]],
   };
 
+  const TAILSCALE = { 1: "login", 2: "approval", 3: "connected", 4: "connecting" };
+  const TAILSCALE_PAGE = "https://login.tailscale.com/admin/machines";
+  const ZEROTIER_PAGE = "https://my.zerotier.com/";
+  const ADGUARD_PORT = 3000;
+
+  /** An address a browser can be sent to, or nothing. */
+  const web = (address) => {
+    const text = String(address || "").trim();
+    return /^https?:\/\/[^\s/]/.test(text) ? text : null;
+  };
   const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   const real = (value) => (value == null || value === "" || value === -32768 ? null : value);
   const round = (value, digits) => Math.round(value * 10 ** digits) / 10 ** digits;
@@ -191,13 +202,16 @@
       const system = status.system || {};
       const cpu = system.cpu || {};
       const storage = await this.storage(info);
+      const services = await this.services(status, storage);
       this.snapshot = {
         model: info.model ?? null, firmware: info.firmware_version ?? null, temperature: cpu.temperature ?? null,
         wans: Object.fromEntries((status.network || []).filter((i) => i.interface)
           .map((i) => [i.interface, { online: Boolean(i.online), up: Boolean(i.up) }])),
         modem: await this.modem(), sms: await this.sms(), fan: await this.fan(info),
         led: ((await this.read("led", "get_config", {}, 300)) || {}).led_enable ?? null,
-        storage, plugins: await this.pluginCount(), services: await this.services(status, storage), tunnels: await this.tunnels(), update: await this.update(info),
+        storage, plugins: await this.pluginCount(), services,
+        accounts: await this.accounts(services), links: this.links(info, services), dns: await this.dns(services),
+        tunnels: await this.tunnels(), update: await this.update(info),
       };
       return this.snapshot;
     }
@@ -306,7 +320,9 @@
       const found = {};
       for (const [key, [service, field]] of Object.entries(SERVICES)) {
         const config = await this.read(service, "get_config", {}, 120);
-        if (isObject(config) && typeof config[field] === "boolean") found[key] = config[field];
+        if (isObject(config) && typeof config[field] === "boolean"
+          // Nothing to turn on before ZeroTier is told which network to join.
+          && (key !== "zerotier" || config.id)) found[key] = config[field];
       }
       const cloud = this.topics["cloud.status"] || {};
       if (typeof cloud.cloud_enable === "boolean") found.goodcloud = cloud.cloud_enable;
@@ -317,6 +333,43 @@
         if (["wgserver", "wg-server"].includes(item.name)) found.wireguard_server = Boolean(item.status);
       }
       return found;
+    }
+
+    /** Services that only work once tied to an account, and how far that is. */
+    async accounts(services) {
+      const found = {};
+      if (services.tailscale) {
+        const state = (await this.read("tailscale", "get_status")) || {};
+        found.tailscale = { state: TAILSCALE[state.status] || null, address: state.address_v4 || null };
+      }
+      const zerotier = await this.read("zerotier", "get_config", {}, 120);
+      if (isObject(zerotier) && !zerotier.id) found.zerotier = { state: "login", address: null };
+      if (services.goodcloud) {
+        const cloud = this.topics["cloud.status"] || {};
+        found.goodcloud = { state: cloud.username && !cloud.token_invalid ? "connected" : "login", address: null };
+      }
+      return found;
+    }
+
+    /** Where the router and its services have pages of their own. */
+    links(info, services) {
+      const cloud = this.topics["cloud.status"] || {};
+      const found = { panel: this.base };
+      if (services.adguard) found.adguard = `http://${new URL(this.base).hostname}:${ADGUARD_PORT}`;
+      if (services.tailscale) found.tailscale = TAILSCALE_PAGE;
+      if ("zerotier" in services) found.zerotier = ZEROTIER_PAGE;
+      if (services.ddns && /^[A-Za-z0-9-]+$/.test(info.ddns || "")) found.ddns = `https://${info.ddns}.glddns.com`;
+      if (services.goodcloud && web(cloud.cloud_url)) found.goodcloud = web(cloud.cloud_url);
+      if ("goodpas" in services && web(cloud.aw_url)) found.goodpas = web(cloud.aw_url);
+      return found;
+    }
+
+    /** Who answers for names: "auto" is whoever provides the line. */
+    async dns(services) {
+      const config = await this.read("dns", "get_config", {}, 120);
+      if (!isObject(config) || !config.mode) return null;
+      if (services.adguard) return "adguard";
+      return config.manual_enable ?? true ? String(config.mode) : "auto";
     }
 
     async tunnels() {
@@ -531,6 +584,29 @@
       return this.changed(service);
     }
 
+    /** The address where the person ties this router to their own account. */
+    async accountPage(service) {
+      let address = null;
+      if (service === "tailscale") {
+        address = web(((await this.call("tailscale", "get_auth_url", {}, true)) || {}).auth_url);
+      } else if (service === "goodcloud") {
+        const reply = (await this.call("cloud", "get_bind_url", {}, true)) || {};
+        address = web(reply.url);
+        if (address && (address.split("?")[1] || "").includes("=")) address += `&type=${reply.rebind ? 3 : 0}`;
+      } else throw new GlinetError("questo servizio non ha un account");
+      if (!address) throw new GlinetError("il router non ha ancora dato l'indirizzo: riprova tra poco");
+      return address;
+    }
+
+    async joinZerotier(network) {
+      const id = String(network).trim().toLowerCase();
+      if (!/^[0-9a-f]{16}$/.test(id)) throw new GlinetError("l'ID della rete ha 16 caratteri, 0-9 e a-f");
+      const config = (await this.call("zerotier", "get_config")) || {};
+      await this.call("zerotier", "set_config",
+        { enabled: true, id, lan_enabled: Boolean(config.lan_enabled), wan_enabled: Boolean(config.wan_enabled) });
+      this.changed("zerotier");
+    }
+
     /** The panel always sends every protocol, so the same is done here. */
     async share(protocol, enabled) {
       const protocols = ((await this.call(this.storageService, "get_proto_config")) || {}).res || [];
@@ -604,6 +680,8 @@
         send_sms: () => this.sendSms(args.number, args.text),
         delete_sms: () => this.call("modem", "remove_sms", args.id ? { bus: bus(), name: args.id, scope: 10 } : { bus: bus(), scope: 1 }),
         service: () => this.setService(args.service, on),
+        account: () => this.accountPage(args.service),
+        zerotier: () => this.joinZerotier(args.id),
         tunnel: () => this.call("vpn-client", "set_tunnel", { tunnel_id: args.id, enabled: on }),
         guest: () => this.setGuest(args.band, on),
         fan: () => this.call("fan", "set_config", { temperature: Math.trunc(args.temperature) }),
@@ -617,7 +695,7 @@
       };
       if (!Object.prototype.hasOwnProperty.call(actions, action)) throw new GlinetError("comando sconosciuto");
       const result = await actions[action]();
-      if (action === "plugins") return result;
+      if (action === "plugins" || action === "account") return result;
       this.changed("modem", "vpn-client", "fan");
       return null;
     }

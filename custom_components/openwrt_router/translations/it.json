@@ -369,6 +369,9 @@
       "service_tailscale": {
         "name": "Tailscale"
       },
+      "service_zerotier": {
+        "name": "ZeroTier"
+      },
       "service_ddns": {
         "name": "DNS dinamico"
       },

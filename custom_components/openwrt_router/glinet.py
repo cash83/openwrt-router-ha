@@ -66,9 +66,15 @@ SERVICES: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "tailscale", "enabled",
         ("exit_node_ip", "run_exit_node", "wan_enabled", "lan_enabled", "masq"),
     ),
+    "zerotier": ("zerotier", "enabled", ("id", "lan_enabled", "wan_enabled")),
     "ddns": ("ddns", "enable_ddns", ()),
     "upnp": ("upnp", "enabled", ("policy_mode", "rules")),
 }
+
+TAILSCALE = {1: "login", 2: "approval", 3: "connected", 4: "connecting"}
+TAILSCALE_PAGE = "https://login.tailscale.com/admin/machines"
+ZEROTIER_PAGE = "https://my.zerotier.com/"
+ADGUARD_PORT = 3000
 
 ONE_SMS, READ_SMS, RECEIVED_SMS = 10, 1, 12
 ALL_PLUGINS = 4
@@ -267,6 +273,12 @@ def real(value: Any) -> Any:
     return None if value in (None, "", NO_VALUE) else value
 
 
+def web(address: Any) -> str | None:
+    """An address a browser can be sent to, or nothing."""
+    text = str(address or "").strip()
+    return text if re.match(r"https?://[^\s/]", text) else None
+
+
 def cell_label(cell: dict[str, Any]) -> str | None:
     band = real(cell.get("band"))
     if band is None:
@@ -457,7 +469,10 @@ class GlinetApi:
             "led": (self.read("led", "get_config", every=300) or {}).get("led_enable"),
             "storage": (storage := self._storage(info)),
             "plugins": self._plugins(),
-            "services": self._services(status, storage),
+            "services": (services := self._services(status, storage)),
+            "accounts": self._accounts(services),
+            "links": self._links(info, services),
+            "dns": self._dns(services),
             "tunnels": self._tunnels(),
             "update": self._update(info),
         }
@@ -622,7 +637,9 @@ class GlinetApi:
         for key, (service, field, _along) in SERVICES.items():
             config = self.read(service, "get_config", every=120)
             if isinstance(config, dict) and isinstance(config.get(field), bool):
-                found[key] = config[field]
+                # Nothing to turn on before ZeroTier is told which network to join.
+                if key != "zerotier" or config.get("id"):
+                    found[key] = config[field]
         cloud = self._topics.get("cloud.status") or {}
         if isinstance(cloud.get("cloud_enable"), bool):
             found["goodcloud"] = cloud["cloud_enable"]
@@ -636,6 +653,50 @@ class GlinetApi:
             if name in running:
                 found["wireguard_server"] = bool(running[name])
         return found
+
+    def _accounts(self, services: dict[str, bool]) -> dict[str, dict[str, Any]]:
+        """Services that only work once tied to an account, and how far that is."""
+        found: dict[str, dict[str, Any]] = {}
+        if services.get("tailscale"):
+            state = self.read("tailscale", "get_status") or {}
+            found["tailscale"] = {"state": TAILSCALE.get(state.get("status")),
+                                  "address": state.get("address_v4") or None}
+        zerotier = self.read("zerotier", "get_config", every=120)
+        if isinstance(zerotier, dict) and not zerotier.get("id"):
+            found["zerotier"] = {"state": "login", "address": None}
+        if services.get("goodcloud"):
+            cloud = self._topics.get("cloud.status") or {}
+            bound = cloud.get("username") and not cloud.get("token_invalid")
+            found["goodcloud"] = {"state": "connected" if bound else "login", "address": None}
+        return found
+
+    def _links(self, info: dict[str, Any], services: dict[str, bool]) -> dict[str, str]:
+        """Where the router and its services have pages of their own."""
+        host = urllib.parse.urlsplit(self.base).hostname or ""
+        cloud = self._topics.get("cloud.status") or {}
+        found = {"panel": self.base}
+        if services.get("adguard"):
+            found["adguard"] = f"http://{f'[{host}]' if ':' in host else host}:{ADGUARD_PORT}"
+        if services.get("tailscale"):
+            found["tailscale"] = TAILSCALE_PAGE
+        if "zerotier" in services:
+            found["zerotier"] = ZEROTIER_PAGE
+        if services.get("ddns") and re.fullmatch(r"[A-Za-z0-9-]+", str(info.get("ddns") or "")):
+            found["ddns"] = f"https://{info['ddns']}.glddns.com"
+        if services.get("goodcloud") and web(cloud.get("cloud_url")):
+            found["goodcloud"] = web(cloud["cloud_url"])
+        if "goodpas" in services and web(cloud.get("aw_url")):
+            found["goodpas"] = web(cloud["aw_url"])
+        return found
+
+    def _dns(self, services: dict[str, bool]) -> str | None:
+        """Who answers for names: "auto" is whoever provides the line."""
+        config = self.read("dns", "get_config", every=120)
+        if not isinstance(config, dict) or not config.get("mode"):
+            return None
+        if services.get("adguard"):
+            return "adguard"
+        return str(config["mode"]) if config.get("manual_enable", True) else "auto"
 
     @property
     def _goodpas(self) -> dict[str, Any]:
@@ -930,6 +991,31 @@ class GlinetApi:
         self.call(service, "set_config", form, timeout=60)
         self._changed(service)
 
+    def account_page(self, service: str) -> str:
+        """The address where the person ties this router to their own account."""
+        if service == "tailscale":
+            address = web((self.call("tailscale", "get_auth_url", timeout=SLOW) or {}).get("auth_url"))
+        elif service == "goodcloud":
+            reply = self.call("cloud", "get_bind_url", timeout=SLOW) or {}
+            address = web(reply.get("url"))
+            if address and "=" in address.partition("?")[2]:
+                address += f"&type={3 if reply.get('rebind') else 0}"
+        else:
+            raise GlinetError(f"{service} needs no account")
+        if not address:
+            raise GlinetError("the router gave no address yet: try again in a moment")
+        return address
+
+    def join_zerotier(self, network: str) -> None:
+        network = str(network).strip().lower()
+        if not re.fullmatch(r"[0-9a-f]{16}", network):
+            raise GlinetError("a ZeroTier network ID is 16 characters, 0-9 and a-f")
+        config = self.call("zerotier", "get_config") or {}
+        self.call("zerotier", "set_config", {
+            "enabled": True, "id": network, "lan_enabled": bool(config.get("lan_enabled")),
+            "wan_enabled": bool(config.get("wan_enabled"))}, timeout=60)
+        self._changed("zerotier")
+
     def _share(self, protocol: str, enabled: bool) -> None:
         # The panel always sends every protocol, so the same is done here.
         config = self.call(self._storage_service, "get_proto_config") or {}
@@ -1003,7 +1089,7 @@ class GlinetApi:
     # ---------------------------------------------------------- by name
 
     def perform(self, action: str, args: dict[str, Any]) -> Any:
-        """One change, or the list of packages, asked for by the sidebar page or the app."""
+        """One change, the list of packages or an address, for the sidebar page or the app."""
         on = bool(args.get("enabled"))
         if action == "cellular":
             self.set_cellular(on)
@@ -1021,6 +1107,10 @@ class GlinetApi:
             self.delete_sms(args.get("id"))
         elif action == "service":
             self.set_service(args["service"], on)
+        elif action == "account":
+            return self.account_page(str(args["service"]))
+        elif action == "zerotier":
+            self.join_zerotier(args["id"])
         elif action == "tunnel":
             self.set_tunnel(args["id"], on)
         elif action == "guest":

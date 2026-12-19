@@ -27,6 +27,7 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -313,8 +314,21 @@ public class MainActivity extends Activity {
 
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-            // The app only ever shows its own bundled page.
-            return !request.getUrl().toString().startsWith("file:///android_asset/");
+            Uri target = request.getUrl();
+            if (target.toString().startsWith("file:///android_asset/")) {
+                return false;
+            }
+            // The app only ever shows its own bundled page: a link the person
+            // taps opens in the phone's browser, anything else goes nowhere.
+            boolean page = "https".equals(target.getScheme()) || "http".equals(target.getScheme());
+            if (ownPage && page && request.hasGesture()) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, target));
+                } catch (android.content.ActivityNotFoundException error) {
+                    Toast.makeText(MainActivity.this, "Nessun browser sul telefono.", Toast.LENGTH_LONG).show();
+                }
+            }
+            return true;
         }
     }
 
