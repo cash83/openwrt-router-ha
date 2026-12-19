@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from test_glinet import CRYPTED, PASSWORD, Router, api, glinet, router  # noqa: F401
+from test_glinet import CRYPTED, PASSWORD, Router, api, glinet, router, serve  # noqa: F401
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js 22 or later")
 
@@ -128,3 +128,82 @@ def test_a_wrong_password_leaves_the_rest_of_the_app_working(router: Router) -> 
     assert said["data"]["network"]["wan_up"] is True
     assert said["outcomes"][0].startswith("refused")
     assert router.logins == 1 and not router.changes
+
+
+def _many(routers: list[dict[str, str]], commands: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    done = subprocess.run(["node", str(DRIVER), "--many", json.dumps(routers), json.dumps(commands or [])],
+                          capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+@pytest.fixture
+def second() -> Any:
+    """Another router, with an address, a name and a hardware address of its own."""
+    with serve() as state:
+        state.ubus = json.loads(json.dumps(UBUS))
+        state.ubus["system.board"]["hostname"] = "Salotto"
+        state.ubus["network.device.status"]["macaddr"] = "94:83:c4:00:00:99"
+        yield state
+
+
+AWAY = "http://127.0.0.1:9"
+
+
+def test_two_routers_share_the_page(router: Router, second: Router) -> None:  # noqa: F811
+    router.ubus = dict(UBUS)
+    said = _many(
+        [{"host": second.base, "proof": _proof()}, {"host": router.base, "proof": _proof()}],
+        [{"type": "openwrt_router/glinet", "entry_id": f"direct:{router.base}", "action": "restart_modem", "args": {}},
+         {"type": "openwrt_router/action", "node": "94:83:C4:00:00:01", "action": "leds", "value": False},
+         {"type": "openwrt_router/action", "entry_id": "direct", "node": "94:83:C4:00:00:99", "action": "leds",
+          "value": False}])
+    assert said["connected"] == second.base
+    assert said["outcomes"] == ["ok"] * 3
+    for view in said["views"]:
+        assert [(n["entry_id"], n["title"], n["ok"], n["problem"]) for n in view["networks"]] == [
+            ("direct", "Salotto", True, ""), (f"direct:{router.base}", "GL-X3000", True, "")]
+        assert [n["data"]["main"] for n in view["networks"]] == ["94:83:C4:00:00:99", "94:83:C4:00:00:01"]
+    assert [c[0] for c in router.changes] == ["modem.reboot_modem", "led.set_config"]
+    assert [c[0] for c in second.changes] == ["led.set_config"]
+
+
+def test_a_router_that_is_away_does_not_hold_up_the_other(second: Router) -> None:
+    for routers, up in (([second.base, AWAY], 0), ([AWAY, second.base], 1)):
+        said = _many([{"host": host, "proof": _proof()} for host in routers])
+        assert said["connected"] == second.base
+        for view in said["views"]:
+            assert view["ms"] < 5000
+            assert [n["ok"] for n in view["networks"]] == [i == up for i in (0, 1)]
+            assert view["networks"][up]["data"]["nodes"]
+            gone = view["networks"][1 - up]
+            assert gone["data"] is None and "non risponde" in gone["problem"]
+    said = _many([{"host": AWAY, "proof": ""}, {"host": AWAY + "/", "proof": ""}])
+    assert said["connected"] == "refused: unreachable"
+    assert [view["error"] for view in said["views"]] == ["unreachable"] * 3
+
+
+def test_a_router_switched_off_later_keeps_its_last_readings(router: Router, second: Router) -> None:  # noqa: F811
+    router.ubus = dict(UBUS)
+    said = _many([{"host": second.base, "proof": _proof()}, {"host": router.base, "proof": _proof()}],
+                 [{"unplug": router.base}])
+    before, *after = (view["networks"] for view in said["views"])
+    assert [n["ok"] for n in before] == [True, True]
+    for networks in after:
+        assert [n["ok"] for n in networks] == [True, False]
+        assert "non risponde" in networks[1]["problem"]
+        assert networks[1]["data"]["main"] == before[1]["data"]["main"]
+
+
+def test_a_refused_password_is_not_tried_again(router: Router, second: Router) -> None:  # noqa: F811
+    router.ubus = dict(UBUS)
+    wrong = {"host": router.base, "proof": "0" * 64, "password": "sbagliata"}
+    said = _many([{"host": second.base, "proof": _proof()}, wrong])
+    for view in said["views"]:
+        assert [n["ok"] for n in view["networks"]] == [True, False]
+        assert "ha rifiutato" in view["networks"][1]["problem"] and view["networks"][1]["data"] is None
+    assert router.refused == 1
+    said = _many([wrong, {"host": second.base, "proof": _proof()}])
+    assert said["connected"] == "refused: login refused"
+    assert {view["error"] for view in said["views"]} == {"auth"}
+    assert router.refused == 2

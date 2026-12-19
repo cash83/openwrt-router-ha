@@ -95,7 +95,7 @@
 
   /** Put a configuration backup back on a node; the node restarts. */
   function restore(node, data) {
-    if (mode === "router") return router.restore(node.id, data);
+    if (mode === "router") return router.owner(node.id).restore(node.id, data);
     return hass.callWS({ type: "openwrt_router/restore", node: node.id, data });
   }
 
@@ -104,9 +104,10 @@
     if (mode !== "router") {
       return (await hass.callWS({ type: "openwrt_router/backup", node: node.id })).data;
     }
-    const base = router.baseOf(node.id);
-    await router.call("system", "board", {}, { base, strict: true });
-    const reply = await ask((id) => native.backup(id, base + "/cgi-bin/cgi-backup", router.sessions.get(base)), 70000);
+    const own = router.owner(node.id);
+    const base = own.baseOf(node.id);
+    await own.call("system", "board", {}, { base, strict: true });
+    const reply = await ask((id) => native.backup(id, base + "/cgi-bin/cgi-backup", own.sessions.get(base)), 70000);
     if (!reply || reply.status !== 200 || !reply.data) throw new Error(reply && reply.status ? "il router ha rifiutato il backup" : "unreachable");
     return reply.data;
   }
@@ -195,21 +196,25 @@
 
   // ---- the router alone
 
+  const direct = (host, user, password) => new window.DirectRouter(host, user, password, http, upload, prove);
+
   async function connectRouter() {
-    const candidate = new window.DirectRouter(config.routerHost, config.routerUser, native.routerPassword(), http, upload, prove);
-    let accepted;
+    const candidate = new window.DirectRouters([
+      { host: config.routerHost, router: direct(config.routerHost, config.routerUser, native.routerPassword()) },
+      ...(config.extras || []).map(({ host, user }) => ({ host, router: direct(host, user, native.extraPassword(host)) })),
+    ]);
+    let first;
     try {
-      accepted = await candidate.authenticate();
+      first = await candidate.connect();
     } catch (error) {
-      throw new Error("unreachable");
+      throw new Error(error instanceof window.DirectRouterAuthError ? "auth" : "unreachable");
     }
-    if (!accepted) throw new Error("auth");
-    const board = await candidate.call("system", "board");
+    const board = await first.call("system", "board");
     const release = (board && board.release) || {};
     version = [release.distribution, release.version].filter(Boolean).join(" ");
     router = candidate;
     ready = true;
-    connectedUrl = candidate.base;
+    connectedUrl = [first.base, ...candidate.list.map((item) => item.router).filter((one) => one !== first).map((one) => one.base)].join(" · ");
   }
 
   // ---- common
@@ -407,6 +412,7 @@
     $("rUser").value = config.routerUser || "root";
     $("rPass").value = "";
     $("rPass").placeholder = config.routerSaved ? "Lascia vuoto per tenere quella salvata" : "Password del router";
+    paintExtras();
     $("hPass").value = "";
     $("hPass").placeholder = config.signedIn ? "Lascia vuoto per tenere l'accesso già fatto" : "";
     $("hCode").value = "";
@@ -420,7 +426,65 @@
     banner("");
   }
 
+  /** The routers looked at beside the first one, and the fields to add another. */
+  function paintExtras() {
+    const box = $("extras");
+    box.textContent = "";
+    (config.extras || []).forEach(({ host, user }) => {
+      const row = document.createElement("div");
+      row.className = "switchrow";
+      const text = document.createElement("div");
+      const name = document.createElement("b");
+      const who = document.createElement("small");
+      name.textContent = host.replace(/^https?:\/\//i, "");
+      who.textContent = "Utente " + user;
+      text.append(name, who);
+      const remove = document.createElement("button");
+      remove.className = "plain small danger";
+      remove.textContent = "Togli";
+      remove.addEventListener("click", () => { native.removeExtraRouter(host); config.extras = config.extras.filter((one) => one.host !== host); paintExtras(); });
+      row.append(text, remove);
+      box.appendChild(row);
+    });
+    openExtra(false);
+  }
+
+  function openExtra(open) {
+    $("xPane").hidden = !open;
+    $("xOpen").hidden = open || !config.routerSaved;
+    ["xHost", "xPass"].forEach((id) => { $(id).value = ""; });
+    $("xUser").value = "root";
+    if (!open) return;
+    // A house router often stands behind another one: that one is its way out.
+    const way = panel && panel._networks && panel._networks[0] && panel._networks[0].data && panel._networks[0].data.network.gateway;
+    const taken = [config.routerHost, ...(config.extras || []).map((one) => one.host)].map(bare);
+    if (/^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(way || "") && !taken.includes(way)) $("xHost").value = way;
+  }
+
+  const bare = (host) => clean(host).replace(/^https?:\/\//i, "").toLowerCase();
+
+  /** Try the router being added and keep it. Returns what is wrong, or nothing. */
+  async function addExtra(firstHost) {
+    const host = clean($("xHost").value);
+    if ($("xPane").hidden || !host) return "";
+    const user = $("xUser").value.trim() || "root";
+    const password = $("xPass").value;
+    if (bare(host) === bare(firstHost)) return "L'altro router ha lo stesso indirizzo del primo.";
+    if (!password) return "Scrivi la password dell'altro router.";
+    let accepted;
+    try { accepted = await direct(host, user, password).authenticate(); } catch (error) { return `Il router ${bare(host)} non risponde.`; }
+    if (!accepted) return `Il router ${bare(host)} ha rifiutato utente o password.`;
+    const same = (config.extras || []).find((one) => bare(one.host) === bare(host));
+    const kept = same ? same.host : host;
+    if (!native.saveExtraRouter(kept, user, password)) return "Non riesco a salvare l'altro router.";
+    // The one just added is the one to look at.
+    try { localStorage.setItem("openwrtNetwork", "direct:" + kept); } catch (e) {}
+    if (panel) panel._chosen = "direct:" + kept;
+    return "";
+  }
+
   function showApp() {
+    if (!shown()) window.scrollTo(0, 0);
     $("setup").classList.remove("show");
     $("wait").classList.remove("show");
     $("app").style.display = "";
@@ -446,6 +510,8 @@
         if (!host) return showSetup("Scrivi l'indirizzo del router.");
         if (!password) return showSetup("Scrivi la password del router.");
         button.textContent = "Collego…";
+        const wrong = await addExtra(host);
+        if (wrong) return fail(wrong);
         native.saveRouter(host, user, password);
         readConfig();
         try {
@@ -504,7 +570,8 @@
   function rpc(node, object, method, args) {
     if (!ready) return Promise.reject(new Error("non collegato"));
     if (mode === "router") {
-      return router.call(object, method, args || {}, { base: router.baseOf(node.id), strict: true });
+      const own = router.owner(node.id);
+      return own.call(object, method, args || {}, { base: own.baseOf(node.id), strict: true });
     }
     return hass.callWS({ type: "openwrt_router/ubus", node: node.id, object, method, args: args || {} })
       .then((reply) => reply.result);
@@ -540,7 +607,7 @@
           window.RouterPages.open(key, {
             node,
             direct: mode === "router",
-            user: config.routerUser || "root",
+            user: (router ? router.owner(node.id).username : config.routerUser) || "root",
             nodes: drawerNodes.slice(),
             rpc: (object, method, args) => rpc(node, object, method, args),
             rpcOn: (other, object, method, args) => rpc(other, object, method, args),
@@ -549,8 +616,10 @@
             restore: (data) => restore(node, data),
             save: (name, data) => native.saveFile(name, data),
             passwordChanged: (password) => {
-              native.saveRouter(config.routerHost, config.routerUser || "root", password);
-              if (router) router.password = password;
+              const item = router && router.list.find((one) => one.router === router.owner(node.id));
+              if (item && item !== router.list[0]) native.saveExtraRouter(item.host, item.router.username, password);
+              else native.saveRouter(config.routerHost, config.routerUser || "root", password);
+              if (item) item.router.password = password;
             },
             action: (message) => hass.callWS(message).then((reply) => { if (panel && panel._load) panel._load(true); return reply; }),
           });
@@ -562,6 +631,7 @@
     $("mRemote").textContent = mode === "router"
       ? "serve una VPN verso casa"
       : [clean(config.remote), remoteNote].filter(Boolean).join(" · ") || "—";
+    $("mAdd").hidden = mode !== "router";
     $("mVersionLabel").textContent = mode === "router" ? "Router" : "Sistema";
     $("mVersion").textContent = version || "—";
     $("mApp").textContent = native.version();
@@ -608,6 +678,13 @@
     if (!drawerNode) return;
     closeDrawer();
     native.openRouter("http://" + drawerNode.host + "/cgi-bin/luci/", drawerNode.name + " · interfaccia web");
+  });
+  $("xOpen").addEventListener("click", () => openExtra(true));
+  $("mAdd").addEventListener("click", () => {
+    closeDrawer();
+    showSetup("");
+    openExtra(true);
+    $("xPane").scrollIntoView({ block: "center" });
   });
   $("mEdit").addEventListener("click", () => { closeDrawer(); showSetup(""); });
   $("mForget").addEventListener("click", () => {

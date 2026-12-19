@@ -104,6 +104,7 @@ reach the network in two ways, chosen on its first screen:
   the home address does not answer.
 - **Router only**: address, user and password of the OpenWrt router; the app talks to
   it directly (`assets/direct.js` mirrors `api.py`, `assets/glinet.js` mirrors `glinet.py`).
+  More than one router can be added, each with its own login; the page shows which to look at.
   Works on the home network or
   through a VPN. The public IP is asked by the router itself (needs the rights file).
 

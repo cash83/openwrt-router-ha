@@ -52,6 +52,7 @@ button.main{width:100%;min-height:52px;margin-top:22px;border:0;border-radius:16
 button.main:disabled{opacity:.6}
 button.plain{width:100%;min-height:48px;margin-top:10px;border:1px solid var(--divider-color);border-radius:16px;
   background:none;color:inherit;font:inherit;font-size:15px}
+#setup [hidden],#drawer [hidden]{display:none}
 button.plain.danger{color:var(--error-color)}
 .error{display:none;margin-top:16px;padding:12px 14px;border-radius:14px;font-size:14px;line-height:1.4;
   background:color-mix(in srgb,var(--error-color) 16%,transparent);color:var(--error-color)}
@@ -136,6 +137,21 @@ button.plain.small{width:auto;min-height:38px;margin:0;padding:0 14px;font-size:
         <svg class="open" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 5C7 5 2.7 8.1 1 12c1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7m0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9m0-7.2a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4z"/></svg>
         <svg class="shut" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M2.4 3.3 1 4.7l3.2 3.2A12.3 12.3 0 0 0 1 12c1.7 3.9 6 7 11 7 1.6 0 3.1-.3 4.5-.9l3.2 3.2 1.4-1.4L2.4 3.3M12 16.5a4.5 4.5 0 0 1-4.2-6.1l1.5 1.5a2.7 2.7 0 0 0 2.8 2.8l1.5 1.5c-.5.2-1 .3-1.6.3M12 5c5 0 9.3 3.1 11 7a12.2 12.2 0 0 1-3.8 4.7l-2.8-2.8A4.5 4.5 0 0 0 11.1 7.6L8.7 5.3C9.7 5.1 10.8 5 12 5z"/></svg>
       </button></div>
+    <div id="extras"></div>
+    <button class="plain" id="xOpen" type="button">Aggiungi un altro router</button>
+    <div id="xPane" hidden>
+      <p class="hint first">Per esempio il router 5G davanti a quello di casa. Nella pagina scegli in alto quale guardare.</p>
+      <label for="xHost">Indirizzo dell'altro router</label>
+      <input id="xHost" type="url" inputmode="url" placeholder="192.168.1.1" autocomplete="off" autocapitalize="off">
+      <label for="xUser">Utente</label>
+      <input id="xUser" type="text" value="root" autocomplete="off" autocapitalize="off">
+      <label for="xPass">Password</label>
+      <div class="pw"><input id="xPass" type="password" placeholder="Password del router" autocomplete="off">
+      <button class="eye" type="button" data-for="xPass" aria-label="Mostra la password" aria-pressed="false">
+        <svg class="open" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 5C7 5 2.7 8.1 1 12c1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7m0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9m0-7.2a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4z"/></svg>
+        <svg class="shut" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M2.4 3.3 1 4.7l3.2 3.2A12.3 12.3 0 0 0 1 12c1.7 3.9 6 7 11 7 1.6 0 3.1-.3 4.5-.9l3.2 3.2 1.4-1.4L2.4 3.3M12 16.5a4.5 4.5 0 0 1-4.2-6.1l1.5 1.5a2.7 2.7 0 0 0 2.8 2.8l1.5 1.5c-.5.2-1 .3-1.6.3M12 5c5 0 9.3 3.1 11 7a12.2 12.2 0 0 1-3.8 4.7l-2.8-2.8A4.5 4.5 0 0 0 11.1 7.6L8.7 5.3C9.7 5.1 10.8 5 12 5z"/></svg>
+      </button></div>
+    </div>
   </div>
 
   <div class="switchrow">
@@ -169,6 +185,7 @@ button.plain.small{width:auto;min-height:38px;margin:0;padding:0 14px;font-size:
   <nav id="dLinks"></nav>
   <h3>Collegamento</h3>
   <dl><dt>Collegato a</dt><dd id="mUrl">—</dd><dt>Da fuori casa</dt><dd id="mRemote">—</dd><dt id="mVersionLabel">Home Assistant</dt><dd id="mVersion">—</dd><dt>App</dt><dd id="mApp">—</dd></dl>
+  <button class="plain" id="mAdd" hidden>Aggiungi un altro router</button>
   <button class="plain" id="mEdit">Cambia collegamento</button>
   <button class="plain danger" id="mForget">Scollega questo telefono</button>
   <h3>Avanzate</h3>

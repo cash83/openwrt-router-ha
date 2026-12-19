@@ -27,7 +27,7 @@ const TEXT = {
     askKick: "Scollegare {name}? Si ricollega da solo al nodo che sente meglio.",
     moveTo: "Collega a {node}", askMove: "Spostare {name} su {node}? Per un minuto gli altri nodi lo rifiutano, così si aggancia lì. Se da lì non prende, torna dove era.",
     working: "Sto applicando…", done: "Fatto", failed: "Non riuscito: ",
-    updated: "Aggiornato {n} s fa", noData: "Il router non risponde.", weak: "debole",
+    updated: "Aggiornato {n} s fa", noData: "Il router non risponde.", stale: "Questi sono gli ultimi dati letti.", weak: "debole",
     fair: "discreto", good: "buono", excellent: "ottimo", excellentLink: "ottimo",
     day: "g", peers: "nodi collegati", peer: "nodo collegato", auto: "Automatico", powerMax: "Massima", powerMedium: "Media", powerLow: "Bassa", total: "Totale scaricato", totalUp: "Totale caricato",
     topDown: "Scarica di più", topUp: "Carica di più", isNew: "Nuovo", news: "Nuovi", routerPages: "Pagine del router", refresh: "Aggiorna", refreshed: "Dati aggiornati",
@@ -70,7 +70,7 @@ const TEXT = {
     askKick: "Disconnect {name}? It rejoins by itself on the node it hears best.",
     moveTo: "Connect to {node}", askMove: "Move {name} to {node}? For one minute the other nodes turn it away, so it joins there. If it cannot hear that node it comes back.",
     working: "Applying…", done: "Done", failed: "Failed: ",
-    updated: "Updated {n} s ago", noData: "The router does not answer.", weak: "weak",
+    updated: "Updated {n} s ago", noData: "The router does not answer.", stale: "These are the last readings.", weak: "weak",
     fair: "fair", good: "good", excellent: "excellent", excellentLink: "excellent",
     day: "d", peers: "linked nodes", peer: "linked node", auto: "Auto", powerMax: "Maximum", powerMedium: "Medium", powerLow: "Low", total: "Total downloaded", totalUp: "Total uploaded",
     topDown: "Top downloader", topUp: "Top uploader", isNew: "New", news: "New", routerPages: "Router pages", refresh: "Refresh", refreshed: "Data refreshed",
@@ -258,6 +258,8 @@ textarea{width:100%;min-height:110px;margin-top:10px;padding:12px 14px;border:1p
 textarea:focus{border-color:var(--accent)}
 input[type=range]{width:46%;accent-color:var(--accent)}
 [hidden]{display:none!important}
+#stale .state{display:flex;align-items:center;gap:14px;font-size:14.5px;line-height:1.4}#stale .dot{flex:none;margin-left:5px}
+main.silent>:not(#networks):not(#hero){display:none}
 .empty{padding:28px;text-align:center;color:var(--soft)}
 .veil{position:fixed;inset:0;z-index:20;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55)}
 .veil.open{display:flex}
@@ -363,6 +365,7 @@ class OpenWrtRouterPanel extends HTMLElement {
       </header>
       <main>
         <div class="scroll" id="networks" hidden></div>
+        <section class="card" id="stale" hidden></section>
         <section class="card hero" id="hero"></section>
         <h2 id="mobileTitle" hidden>${esc(t.mobile)}</h2><section class="grid" id="mobile" hidden></section>
         <h2>${esc(t.nodes)}</h2><section class="grid" id="nodes"></section>
@@ -446,8 +449,14 @@ class OpenWrtRouterPanel extends HTMLElement {
     const root = this.shadowRoot;
     const data = this.data;
     this._renderNetworks();
+    // Nothing of another network stays on screen under the one that does not answer.
+    root.querySelector("main").classList.toggle("silent", !data);
+    // Old readings stay readable, but say that they are old.
+    const stale = root.getElementById("stale");
+    stale.hidden = !data || this.net.ok !== false;
+    stale.innerHTML = stale.hidden ? "" : `<div class="state"><span class="dot off"></span>${esc(this.net.problem || this.t.noData)} ${esc(this.t.stale)}</div>`;
     if (!data) {
-      root.getElementById("hero").innerHTML = `<div class="state"><span class="dot off"></span>${esc(this.t.noData)}</div>`;
+      root.getElementById("hero").innerHTML = `<div class="state"><span class="dot off"></span>${esc((this.net && this.net.problem) || this.t.noData)}</div>`;
       return;
     }
     this._renderHero();

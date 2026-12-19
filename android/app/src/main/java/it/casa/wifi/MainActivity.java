@@ -28,6 +28,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -257,9 +258,22 @@ public class MainActivity extends Activity {
         if (host == null || !host.equals(routerHost)) {
             return;
         }
+        // Another router gets its own login, never the first one's.
+        JSONArray routers = extraRouters(prefs);
+        JSONObject other = extraRouter(routers, addressOf(url));
+        if (other == null && !addressOf(url).equals(addressOf(prefs.getString("routerHost", "")))) {
+            // Its web page may answer on another port than the one the app talks to.
+            for (int i = 0; i < routers.length() && other == null; i++) {
+                JSONObject router = routers.optJSONObject(i);
+                if (router != null && host.equalsIgnoreCase(Uri.parse(withScheme(router.optString("host"))).getHost())) {
+                    other = router;
+                }
+            }
+        }
+        String user = other == null ? prefs.getString("routerUser", "root") : other.optString("user", "root");
         String password;
         try {
-            password = decrypt(prefs.getString("routerPassword", ""));
+            password = decrypt(other == null ? prefs.getString("routerPassword", "") : other.optString("password"));
         } catch (Exception error) {
             return;
         }
@@ -268,7 +282,7 @@ public class MainActivity extends Activity {
         }
         String script = "(function(){var u=document.querySelector('input[name=luci_username]'),"
                 + "p=document.querySelector('input[name=luci_password]');if(!u||!p)return 0;"
-                + "u.value=" + JSONObject.quote(prefs.getString("routerUser", "root")) + ";"
+                + "u.value=" + JSONObject.quote(user) + ";"
                 + "p.value=" + JSONObject.quote(password) + ";"
                 + "var f=p.form||document.querySelector('form');if(f){f.submit();return 1}return 0})()";
         luci.evaluateJavascript(script, value -> {
@@ -425,6 +439,38 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** The routers shown beside the first one: [{host, user, password}], the password encrypted. */
+    private static JSONArray extraRouters(SharedPreferences prefs) {
+        try {
+            return new JSONArray(prefs.getString("extraRouters", "[]"));
+        } catch (Exception unreadable) {
+            return new JSONArray();
+        }
+    }
+
+    /** The one of them at this address (see addressOf), or null. */
+    private static JSONObject extraRouter(JSONArray routers, String address) {
+        for (int i = 0; i < routers.length(); i++) {
+            JSONObject router = routers.optJSONObject(i);
+            if (router != null && address.equals(addressOf(router.optString("host")))) {
+                return router;
+            }
+        }
+        return null;
+    }
+
+    private static String withScheme(String address) {
+        return address.contains("://") ? address : "http://" + address;
+    }
+
+    /** Host and port, so that two routers behind one host name stay apart. */
+    private static String addressOf(String address) {
+        Uri uri = Uri.parse(withScheme(address));
+        int port = uri.getPort();
+        boolean usual = port == -1 || port == ("https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80);
+        return (uri.getHost() + (usual ? "" : ":" + port)).toLowerCase(java.util.Locale.ROOT);
+    }
+
     /** What the bundled page can ask the app. Home Assistant's own pages get no answer. */
     private final class Bridge {
 
@@ -444,6 +490,13 @@ public class MainActivity extends Activity {
                 out.put("routerHost", prefs.getString("routerHost", ""));
                 out.put("routerUser", prefs.getString("routerUser", ""));
                 out.put("routerSaved", !prefs.getString("routerPassword", "").isEmpty());
+                JSONArray extras = new JSONArray();
+                JSONArray saved = extraRouters(prefs);
+                for (int i = 0; i < saved.length(); i++) {
+                    extras.put(new JSONObject().put("host", saved.getJSONObject(i).getString("host"))
+                            .put("user", saved.getJSONObject(i).optString("user", "root")));
+                }
+                out.put("extras", extras);
             } catch (Exception ignored) {
                 // An empty answer makes the page show the sign-in screen.
             }
@@ -775,6 +828,57 @@ public class MainActivity extends Activity {
                 return true;
             } catch (Exception error) {
                 return false;
+            }
+        }
+
+        /** Keep a router shown beside the first one, or its new login. */
+        @JavascriptInterface
+        public boolean saveExtraRouter(String host, String user, String password) {
+            if (!ownPage || host == null || password == null || password.isEmpty()) {
+                return false;
+            }
+            try {
+                JSONArray routers = extraRouters(prefs());
+                JSONObject router = extraRouter(routers, addressOf(trimUrl(host)));
+                if (router == null) {
+                    router = new JSONObject().put("host", trimUrl(host));
+                    routers.put(router);
+                }
+                router.put("user", user == null || user.trim().isEmpty() ? "root" : user.trim());
+                router.put("password", encrypt(password));
+                prefs().edit().putString("extraRouters", routers.toString()).apply();
+                return true;
+            } catch (Exception error) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void removeExtraRouter(String host) {
+            if (!ownPage || host == null) {
+                return;
+            }
+            JSONArray kept = new JSONArray();
+            JSONArray routers = extraRouters(prefs());
+            JSONObject gone = extraRouter(routers, addressOf(trimUrl(host)));
+            for (int i = 0; i < routers.length(); i++) {
+                if (routers.opt(i) != gone) {
+                    kept.put(routers.opt(i));
+                }
+            }
+            prefs().edit().putString("extraRouters", kept.toString()).apply();
+        }
+
+        @JavascriptInterface
+        public String extraPassword(String host) {
+            if (!ownPage || host == null) {
+                return "";
+            }
+            try {
+                JSONObject router = extraRouter(extraRouters(prefs()), addressOf(trimUrl(host)));
+                return router == null ? "" : decrypt(router.optString("password"));
+            } catch (Exception error) {
+                return "";
             }
         }
 

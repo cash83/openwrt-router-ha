@@ -856,6 +856,82 @@
     }
   }
 
+  /** Several routers on one page. The first is the one the app was set up with,
+   *  the others are shown beside it; one that is away does not hold up the rest,
+   *  and one that refuses the password is not asked again. */
+  class DirectRouters {
+    /** `list`: [{host, router}] */
+    constructor(list, patience) {
+      this.patience = patience || 8000;
+      this.list = list.map((item, index) => ({
+        host: String(item.host || "").replace(/^https?:\/\//i, ""), router: item.router,
+        id: index ? "direct:" + item.host : "direct", state: "", seen: null, entering: null,
+      }));
+    }
+
+    get first() { return this.list[0].router; }
+
+    /** The router a node belongs to. */
+    owner(nodeId) {
+      const item = this.list.find(({ router }) => router.snapshot && router.snapshot.nodes[nodeId]);
+      return (item || this.list[0]).router;
+    }
+
+    enter(item) {
+      if (item.state === "in" || item.state === "auth") return Promise.resolve(item.state);
+      if (!item.entering) {
+        item.entering = item.router.authenticate().then((accepted) => (accepted ? "in" : "auth"), () => "away")
+          .then((state) => { item.entering = null; item.state = state; return state; });
+      }
+      return item.entering;
+    }
+
+    /** Sign in. The first that answers is enough to go on; its router is returned. */
+    async connect() {
+      const others = this.list.slice(1).map((item) => this.enter(item));
+      const state = await this.enter(this.list[0]);
+      if (state === "auth") throw new AuthError("login refused");
+      if (state === "in") return this.first;
+      await Promise.all(others);
+      const item = this.list.find((one) => one.state === "in");
+      if (!item) throw new Error("unreachable");
+      return item.router;
+    }
+
+    async look(item) {
+      const reading = (async () => {
+        if (await this.enter(item) !== "in") return;
+        try {
+          item.seen = (await item.router.handle({ type: "openwrt_router/snapshot" })).networks[0];
+          item.away = false;
+        } catch (error) {
+          if (error instanceof AuthError) item.state = "auth";
+          else item.away = true;
+        }
+      })();
+      // The others get a moment to answer, then the page is drawn with what there is.
+      await (item === this.list[0] ? reading : Promise.race([reading, sleep(item.seen ? 2500 : this.patience)]));
+      const ok = item.state === "in" && !item.away && Boolean(item.seen);
+      return {
+        interval: 10, title: item.host, data: null, ...(item.state === "auth" ? {} : item.seen), entry_id: item.id, ok,
+        problem: item.state === "auth" ? `Il router ${item.host} ha rifiutato utente o password.`
+          : ok ? "" : `Il router ${item.host} non risponde.`,
+      };
+    }
+
+    async handle(message) {
+      if (message.type === "openwrt_router/snapshot") {
+        const networks = await Promise.all(this.list.map((item) => this.look(item)));
+        if (this.list[0].state === "auth") throw new AuthError("login refused");
+        if (!networks.some((network) => network.ok)) throw new Error("unreachable");
+        return { networks };
+      }
+      const item = this.list.find((one) => one.id === message.entry_id);
+      return (item ? item.router : this.owner(message.node)).handle(message);
+    }
+  }
+
   window.DirectRouter = DirectRouter;
+  window.DirectRouters = DirectRouters;
   window.DirectRouterAuthError = AuthError;
 })();

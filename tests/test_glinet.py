@@ -9,6 +9,7 @@ import json
 import struct
 import sys
 import threading
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -64,6 +65,7 @@ class Router:
 
     def __init__(self) -> None:
         self.logins = 0
+        self.refused = 0  # on /ubus
         self.sessions: set[str] = set()
         self.changes: list[tuple[str, dict]] = []
         # Answers on /ubus too when set; GL.iNet's port 80 normally does not.
@@ -132,6 +134,13 @@ class Router:
 
 @pytest.fixture
 def router() -> Any:
+    with serve() as state:
+        yield state
+
+
+@contextmanager
+def serve() -> Any:
+    """A fake GL.iNet router, answering on a port of its own."""
     state = Router()
 
     class Handler(BaseHTTPRequestHandler):
@@ -157,6 +166,7 @@ def router() -> Any:
                 session, obj, method, args = (*asked["params"], {}, {}, {})[:4]
                 if (obj, method) == ("session", "login"):
                     right = args["password"] == PASSWORD
+                    state.refused += not right
                     self._json({"result": [0, {"ubus_rpc_session": "u1"}] if right else [6]})
                 else:
                     reply = state.ubus.get(f"{obj}.{method}")
