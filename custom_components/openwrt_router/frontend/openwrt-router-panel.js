@@ -41,6 +41,7 @@ const TEXT = {
     askSim: "Passare alla {name}? Internet si ferma per qualche secondo.", askModem: "Riavviare il modem? Internet si ferma per circa un minuto.",
     sms: "SMS", unread: "da leggere", noSms: "Nessun messaggio", smsGone: "Questo messaggio non è più sul router.", writeSms: "Scrivi", clearSms: "Elimina letti", askClearSms: "Eliminare dal router tutti gli SMS già letti? Non si possono recuperare.",
     askDeleteSms: "Eliminare questo SMS di {name}? Non si può recuperare.", remove: "Elimina", smsTo: "Numero", smsText: "Testo del messaggio", send: "Invia", smsCost: "Parte dalla SIM del router, al costo del tuo piano.",
+    askServiceOff: "Spegnere {name} su {node}? Resta spento anche dopo un riavvio. Se adesso sei fuori casa e passi da lì, perdi il collegamento.",
     services: "Servizi del router", vpn: "VPN", fan: "La ventola parte a", fanNow: "ora {rpm} giri, processore {temp} °C", guest: "Rete ospiti",
     limit: "Limite di velocità", limitNote: "In Mb/s. Zero o vuoto per nessun limite.", noLimit: "nessuno", newFirmware: "Firmware {version} disponibile: si installa dalla pagina del router.",
     storage: "Archiviazione di rete", storageOn: "Attiva l'archiviazione di rete", diskFree: "{free} liberi di {total}", usbDisk: "Disco USB", sdCard: "Scheda SD", eject: "Espelli", askEject: "Espellere {name}? Chi lo sta usando perde l'accesso; dopo lo puoi staccare.",
@@ -107,6 +108,7 @@ const TEXT = {
     askSim: "Switch to {name}? The internet stops for a few seconds.", askModem: "Restart the modem? The internet stops for about a minute.",
     sms: "Text messages", unread: "unread", noSms: "No messages", smsGone: "This message is no longer on the router.", writeSms: "Write", clearSms: "Delete read", askClearSms: "Delete every message already read from the router? They cannot be recovered.",
     askDeleteSms: "Delete this message from {name}? It cannot be recovered.", remove: "Delete", smsTo: "Number", smsText: "Message", send: "Send", smsCost: "Sent with the router's SIM, at your plan's price.",
+    askServiceOff: "Turn off {name} on {node}? It stays off after a restart too. If you are away and come in through it, you lose the connection.",
     services: "Router services", vpn: "VPN", fan: "Fan starts at", fanNow: "now {rpm} rpm, processor {temp} °C", guest: "Guest network",
     limit: "Speed limit", limitNote: "In Mb/s. Zero or empty for no limit.", noLimit: "none", newFirmware: "Firmware {version} is available: install it from the router's own page.",
     storage: "Network storage", storageOn: "Turn on network storage", diskFree: "{free} free of {total}", usbDisk: "USB disk", sdCard: "SD card", eject: "Eject", askEject: "Eject {name}? Anyone using it loses access; you can unplug it afterwards.",
@@ -152,6 +154,8 @@ const ICON = {
   close: "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z",
   chevron: "M7.41 8.58L12 13.17l4.59-4.59L18 10l-6 6-6-6 1.41-1.42z",
 };
+
+const SECTION_KEY = (id) => (id === "devices" ? "openwrtDevices" : `openwrtSection:${id}`);
 
 const svg = (name, size = 20) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path fill="currentColor" d="${ICON[name]}"/></svg>`;
@@ -268,10 +272,10 @@ h2{margin:6px 2px -6px;font-size:13px;font-weight:600;letter-spacing:.06em;text-
 details{margin-top:12px;border-top:1px solid var(--line)}
 summary{display:flex;align-items:center;gap:6px;min-height:44px;font-size:13.5px;color:var(--soft);cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
-summary svg{margin-left:auto;transition:transform .15s}
-details[open] summary svg{transform:rotate(180deg)}
-#devices{margin:0;border:0;min-width:0}#devices summary{padding:0 16px;min-height:54px}#devices h2{margin:0}
-#devices[open] summary{margin-bottom:12px}#devices .tools{margin-bottom:10px}
+summary svg{margin-left:auto;flex:none;transition:transform .15s}
+details[open]>summary svg{transform:rotate(180deg)}
+.sec,.fold{margin:0;border:0;min-width:0}.sec>summary{padding:0 16px;min-height:54px}.sec h2{margin:0}
+.sec[open]>summary{margin-bottom:12px}.sec .tools{margin-bottom:10px}.fold>summary{color:inherit}
 .field{display:flex;align-items:center;gap:10px;min-height:46px;font-size:14px}
 .field label{flex:1}.field small{display:block;color:var(--soft);font-size:11.5px}
 select{max-width:58%;min-height:38px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit;font-size:14px}
@@ -359,7 +363,6 @@ class OpenWrtRouterPanel extends HTMLElement {
     this._openDetails = new Set();
     this._draft = null;
     try { this._chosen = localStorage.getItem("openwrtNetwork"); } catch (error) { this._chosen = null; }
-    try { this._devicesOpen = localStorage.getItem("openwrtDevices") === "open"; } catch (error) { this._devicesOpen = false; }
   }
 
   set hass(hass) {
@@ -415,6 +418,9 @@ class OpenWrtRouterPanel extends HTMLElement {
     this._link = null;
     // Once followed, reloading the page must not open it again.
     history.replaceState(history.state, "", "/openwrt-router");
+    this._openDetails.add("sms");
+    this.shadowRoot.getElementById("mobileTitle").open = true;
+    this._renderMobile();
     const card = this.shadowRoot.getElementById("sms");
     if (card) card.scrollIntoView({ block: "center" });
     const found = sms.received.find((m) => String(m.id) === message);
@@ -444,8 +450,15 @@ class OpenWrtRouterPanel extends HTMLElement {
     clearInterval(this._clock);
   }
 
+  /** Whether the person left this section open: each one remembers it. */
+  _isOpen(id) {
+    try { return localStorage.getItem(SECTION_KEY(id)) === "open" ? "open" : ""; } catch (error) { return ""; }
+  }
+
   _build() {
     const t = this.t;
+    const fold = (id, title, more = "") => `<details class="sec" id="${id}" ${more} ${this._isOpen(id)}>
+          <summary class="card"><h2>${esc(title)}</h2>${svg("chevron", 24)}</summary>`;
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
       <header>
         <button class="icon" id="menu" aria-label="Menu">${svg("menu", 24)}</button>
@@ -457,11 +470,11 @@ class OpenWrtRouterPanel extends HTMLElement {
         <div class="scroll" id="networks" hidden></div>
         <section class="card" id="stale" hidden></section>
         <section class="card hero" id="hero"></section>
-        <h2 id="mobileTitle" hidden>${esc(t.mobile)}</h2><section class="grid" id="mobile" hidden></section>
-        <h2>${esc(t.nodes)}</h2><section class="grid" id="nodes"></section>
-        <h2>${esc(t.wifi)}</h2><section class="grid" id="wifi"></section>
-        <h2 id="servicesTitle" hidden>${esc(t.services)}</h2><section class="card" id="services" hidden></section>
-        <details id="devices" ${this._devicesOpen ? "open" : ""}>
+        ${fold("mobileTitle", t.mobile, "hidden")}<section class="grid" id="mobile" hidden></section></details>
+        ${fold("nodesTitle", t.nodes)}<section class="grid" id="nodes"></section></details>
+        ${fold("wifiTitle", t.wifi)}<section class="grid" id="wifi"></section></details>
+        ${fold("servicesTitle", t.services, "hidden")}<section class="card" id="services" hidden></section></details>
+        <details class="sec" id="devices" ${this._isOpen("devices")}>
           <summary class="card"><h2 id="clientsTitle">${esc(t.clients)}</h2>${svg("chevron", 24)}</summary>
           <section class="tools">
             <input type="search" id="search" placeholder="${esc(t.search)}" autocomplete="off">
@@ -501,9 +514,8 @@ class OpenWrtRouterPanel extends HTMLElement {
       if (event.target.id === "fan") root.getElementById("fan-value").textContent = `${event.target.value} °C`;
     });
     root.addEventListener("toggle", (event) => {
-      if (event.target.id === "devices") {
-        this._devicesOpen = event.target.open;
-        try { localStorage.setItem("openwrtDevices", event.target.open ? "open" : "closed"); } catch (error) { /* not kept */ }
+      if (event.target.classList.contains("sec")) {
+        try { localStorage.setItem(SECTION_KEY(event.target.id), event.target.open ? "open" : "closed"); } catch (error) { /* not kept */ }
         return;
       }
       const id = event.target.dataset && event.target.dataset.keep;
@@ -623,12 +635,12 @@ class OpenWrtRouterPanel extends HTMLElement {
         const live = now.has(label) && (group === "LTE" || (group === "NR-SA") === (modem.technology === "5G SA"));
         return `<button class="chip ${on ? "on" : ""} ${live ? "now" : ""}" data-do="band" data-group="${group}" data-band="${band}" aria-pressed="${on}" ${live ? `title="${esc(t.inUse)}"` : ""}>${label}</button>`;
       }).join("")}</div>`).join("");
-    return `<article class="card"><h3 class="title">${esc(t.bandsTitle)}</h3>
+    return `<article class="card"><details class="fold" data-keep="bands" ${this._openDetails.has("bands") || this._draft ? "open" : ""}><summary><h3 class="title">${esc(t.bandsTitle)}</h3>${svg("chevron", 22)}</summary>
         <div class="chips">${modes.map((m) => `<button class="chip ${m === mode ? "on" : ""}" data-do="band-mode" data-mode="${esc(m)}">${esc(MODES[m] || m)}</button>`).join("")}</div>
         <div class="field"><label>${esc(t.bandLock)}${locked ? "" : `<small>${esc(t.bandLockOff)}</small>`}</label>
           <button class="toggle small ${locked ? "on" : ""}" data-do="band-lock" aria-pressed="${!!locked}"></button></div>
         ${locked ? groups : ""}
-        ${this._draft ? `<div class="pair"><button class="btn ghost" data-do="band-discard">${esc(t.discard)}</button><button class="btn" data-do="band-apply">${esc(t.apply)}</button></div>` : ""}</article>`;
+        ${this._draft ? `<div class="pair"><button class="btn ghost" data-do="band-discard">${esc(t.discard)}</button><button class="btn" data-do="band-apply">${esc(t.apply)}</button></div>` : ""}</details></article>`;
   }
 
   _smsCard(sms) {
@@ -636,10 +648,10 @@ class OpenWrtRouterPanel extends HTMLElement {
     const list = sms.received.slice(0, 5).map((m) => `<div class="msg"><div class="head"><b>${esc(m.from)}</b>${m.unread ? `<em class="tag">${esc(t.isNew)}</em>` : ""}
         <span class="sub">${esc(m.date || "")}</span><button data-do="sms-delete" data-id="${esc(m.id)}" data-name="${esc(m.from)}" aria-label="${esc(t.remove)}" title="${esc(t.remove)}">${svg("close", 16)}</button></div>
         <p>${esc(m.body)}</p></div>`).join("");
-    return `<article class="card" id="sms"><h3 class="title">${esc(t.sms)}${sms.unread ? ` <span class="sub">${sms.unread} ${esc(t.unread)}</span>` : ""}</h3>
+    return `<article class="card" id="sms"><details class="fold" data-keep="sms" ${this._openDetails.has("sms") ? "open" : ""}><summary><h3 class="title">${esc(t.sms)}${sms.unread ? ` <span class="sub">${sms.unread} ${esc(t.unread)}</span>` : ""}</h3>${svg("chevron", 22)}</summary>
         ${list || `<div class="empty">${esc(t.noSms)}</div>`}
         <div class="${sms.received.some((m) => !m.unread) ? "pair" : ""}">${sms.received.some((m) => !m.unread) ? `<button class="btn ghost" data-do="sms-clear">${esc(t.clearSms)}</button>` : ""}
-        <button class="btn" data-do="sms-write">${esc(t.writeSms)}</button></div></article>`;
+        <button class="btn" data-do="sms-write">${esc(t.writeSms)}</button></div></details></article>`;
   }
 
   _renderServices() {
@@ -674,6 +686,11 @@ class OpenWrtRouterPanel extends HTMLElement {
       note(key), `data-do="service" data-service="${esc(key)}"`, on, beside(key)))
       .concat(accounts.zerotier ? `<div class="field">${named(SERVICES.zerotier, t.zerotierNeed)}${ask("zerotier", t.setUp)}</div>` : [])
       .concat((gl.tunnels || []).map((v) => row(v.name, t.vpn, `data-do="tunnel" data-id="${esc(v.id)}"`, v.enabled)));
+    for (const node of Object.values(this.data.nodes)) {
+      for (const [key, on] of Object.entries((node.online && node.services) || {})) {
+        rows.push(row(SERVICES[key] || key, node.name, `data-do="node-service" data-node="${esc(node.id)}" data-name="${esc(node.name)}" data-service="${esc(key)}"`, on));
+      }
+    }
     if (gl.fan) {
       rows.push(`<div class="field"><label for="fan">${esc(t.fan)} <b id="fan-value">${esc(gl.fan.starts_at)} °C</b><small>${esc(t.fanNow.replace("{rpm}", gl.fan.rpm).replace("{temp}", gl.temperature ?? "—"))}</small></label>
         <input type="range" id="fan" min="${esc(gl.fan.minimum)}" max="${esc(gl.fan.maximum)}" value="${esc(gl.fan.starts_at)}"></div>`);
@@ -1213,6 +1230,11 @@ class OpenWrtRouterPanel extends HTMLElement {
       case "sms-delete": return this._ask(t.askDeleteSms.replace("{name}", d.name), this._gl("delete_sms", { id: d.id }), true);
       case "sms-clear": return this._ask(t.askClearSms, this._gl("delete_sms", {}), true);
       case "service": return this._act(this._gl("service", { service: d.service, enabled: on }));
+      case "node-service": {
+        const message = { action: "service", node: d.node, service: d.service, value: on };
+        return on ? this._act(message)
+          : this._ask(t.askServiceOff.replace("{name}", SERVICES[d.service] || d.service).replace("{node}", d.name), message, true);
+      }
       case "account": return this._openAccount(d.service);
       case "adjust": return this._openSettings(d.service);
       case "option": return this._chooseSetting(d.key, !this._form.values[d.key]);

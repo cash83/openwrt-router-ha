@@ -35,6 +35,11 @@ async def async_setup_entry(
         for node_id, node in data["nodes"].items()
         if node.get("leds") is not None
     ]
+    entities += [
+        NodeServiceSwitch(coordinator, node_id, key)
+        for node_id, node in data["nodes"].items()
+        for key in node.get("services") or {}
+    ]
     radios = data["nodes"][data["main"]]["radios"]
     for band in bands(data):
         entities += [
@@ -76,6 +81,32 @@ class LedSwitch(NodeEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.coordinator.async_run(self.coordinator.api.set_leds, self._node_id, False)
+
+
+class NodeServiceSwitch(NodeEntity, SwitchEntity):
+    """An add-on service of an OpenWrt node, such as Tailscale."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: OpenWrtCoordinator, node_id: str, key: str) -> None:
+        super().__init__(coordinator, node_id, f"service_{key}")
+        self._key = key
+        self._attr_translation_key = f"service_{key}"
+
+    @property
+    def is_on(self) -> bool | None:
+        return ((self.node or {}).get("services") or {}).get(self._key)
+
+    async def _set(self, enabled: bool) -> None:
+        await self.coordinator.async_run(
+            self.coordinator.api.set_node_service, self._node_id, self._key, enabled
+        )
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._set(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._set(False)
 
 
 class CellularSwitch(ModemEntity, SwitchEntity):

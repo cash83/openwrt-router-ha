@@ -62,6 +62,13 @@ RADIO_SETTINGS = (
 )
 
 
+# Add-on services an OpenWrt router may run -> the name the panel knows them by.
+NODE_SERVICES = {
+    "tailscale": "tailscale", "zerotier": "zerotier", "adguardhome": "adguard",
+    "ddns": "ddns", "miniupnpd": "upnp",
+}
+
+
 class OpenWrtError(Exception):
     """A ubus call failed."""
 
@@ -370,6 +377,29 @@ class OpenWrtApi:
             if isinstance(led, dict)
         )
 
+    def _services(self, base: str) -> dict[str, bool]:
+        """The add-on services installed on an OpenWrt node, and whether each one is on."""
+        if self._is_glinet(base):
+            return {}  # its own interface lists them
+        scripts = self.call("rc", "list", base=base)
+        if not isinstance(scripts, dict):
+            return {}
+        return {
+            key: bool(scripts[name].get("running", scripts[name].get("enabled")))
+            for name, key in NODE_SERVICES.items()
+            if isinstance(scripts.get(name), dict)
+        }
+
+    def set_node_service(self, node_id: str, service: str, enabled: bool) -> None:
+        """Turn an add-on service on or off, now and at every start of the router."""
+        base = self._base(node_id)
+        name = next((n for n, key in NODE_SERVICES.items() if key == service), None)
+        if name is None or service not in self._services(base):
+            raise OpenWrtError(f"no service {service} on this node")
+        for action in ("enable", "start") if enabled else ("disable", "stop"):
+            self.call("rc", "init", {"name": name, "action": action}, base=base, strict=True, timeout=40)
+        time.sleep(2)
+
     def _cpu_usage(self, base: str, info: dict[str, Any], board: dict[str, Any]) -> float | None:
         text = (self.call("file", "read", {"path": "/proc/stat"}, base=base) or {}).get("data", "")
         fields = text.split("\n", 1)[0].split()[1:]
@@ -457,6 +487,7 @@ class OpenWrtApi:
             "cpu": self._cpu_usage(base, info, board),
             "ram": ram,
             "leds": self._leds(base),
+            "services": self._services(base),
             "radios": radios,
             "mesh": mesh,
             "backhaul": None

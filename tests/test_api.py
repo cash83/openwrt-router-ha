@@ -80,7 +80,7 @@ class Fake(api.OpenWrtApi):
             (MAIN, "phy1-mesh0"): [_station("86:AF:CA:00:00:10", -66)],
         }
 
-    def call(self, obj, method, args=None, *, base=None, default=None, strict=False):  # noqa: ANN001
+    def call(self, obj, method, args=None, *, base=None, default=None, strict=False, timeout=0):  # noqa: ANN001
         base = base or self.base_url
         args = args or {}
         if base == NODE and self.node_down:
@@ -94,6 +94,9 @@ class Fake(api.OpenWrtApi):
                 "system": "ARMv8 Processor rev 4",
                 "release": {"distribution": "OpenWrt", "version": "25.12.6"},
             }
+        if key == "rc.list":
+            return {"tailscale": {"start": 80, "enabled": True, "running": base == MAIN},
+                    "ddns": {"start": 95, "enabled": True}, "dnsmasq": {"enabled": True, "running": True}}
         if key == "system.info":
             return {"uptime": 3600, "localtime": 1794565502, "load": [32768, 0, 0],
                     "memory": {"total": 200, "available": 50}}
@@ -431,3 +434,18 @@ def test_moving_a_client_makes_every_other_node_turn_it_away(monkeypatch: pytest
     ]
     with pytest.raises(api.OpenWrtError):
         router.move_client("AA-BB-CC-00-11-22", "nobody")
+
+
+def test_the_services_of_a_node_are_read_and_switched(monkeypatch) -> None:  # noqa: ANN001
+    monkeypatch.setattr(api.time, "sleep", lambda _: None)
+    router = Fake()
+    nodes = router.collect()["nodes"]
+    assert [n["services"] for n in nodes.values()] == [
+        {"tailscale": True, "ddns": True}, {"tailscale": False, "ddns": True}]
+    main = next(i for i, n in nodes.items() if n["is_main"])
+    router.set_node_service(main, "tailscale", False)
+    router.set_node_service(main, "tailscale", True)
+    done = [(c[0], c[3]["name"], c[3]["action"]) for c in router.calls if c[1:3] == ("rc", "init")]
+    assert done == [(MAIN, "tailscale", a) for a in ("disable", "stop", "enable", "start")]
+    with pytest.raises(api.OpenWrtError):
+        router.set_node_service(main, "dnsmasq", False)

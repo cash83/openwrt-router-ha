@@ -8,6 +8,8 @@
 (function () {
   "use strict";
 
+  // Add-on services an OpenWrt router may run -> the name the panel knows them by.
+  const NODE_SERVICES = { tailscale: "tailscale", zerotier: "zerotier", adguardhome: "adguard", ddns: "ddns", miniupnpd: "upnp" };
   const ANON = "0".repeat(32);
   const BLOCK = "habrk_";
   const BANDS = ["2g", "5g", "6g"];
@@ -238,6 +240,25 @@
       return null;
     }
 
+    /** The add-on services installed on an OpenWrt node, and whether each one is on. */
+    async services(base) {
+      if (this.isGlinet(base)) return {}; // its own interface lists them
+      const scripts = (await this.call("rc", "list", {}, { base })) || {};
+      return Object.fromEntries(Object.entries(NODE_SERVICES).filter(([name]) => scripts[name])
+        .map(([name, key]) => [key, Boolean(scripts[name].running ?? scripts[name].enabled)]));
+    }
+
+    /** Turn an add-on service on or off, now and at every start of the router. */
+    async setService(nodeId, service, enabled) {
+      const base = this.baseOf(nodeId);
+      const name = Object.keys(NODE_SERVICES).find((one) => NODE_SERVICES[one] === service);
+      if (!name || !(service in (await this.services(base)))) throw new Error("no service " + service);
+      for (const action of enabled ? ["enable", "start"] : ["disable", "stop"]) {
+        await this.call("rc", "init", { name, action }, { base, strict: true });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+
     async node(address, base, isMain) {
       await this.ensureRights(base);
       const board = await this.call("system", "board", {}, { base, strict: true });
@@ -280,7 +301,8 @@
         uptime: info.uptime != null ? info.uptime : null,
         cpu: await this.cpuUsage(base, info, board),
         ram: memory.total ? Math.round((1000 * (memory.total - available)) / memory.total) / 10 : null,
-        leds: await this.leds(base), radios, mesh,
+        leds: await this.leds(base),
+        services: await this.services(base), radios, mesh,
         backhaul: isMain ? null : mesh ? `Wi-Fi ${LABEL[mesh.band]}` : "Ethernet",
         own_macs: [mac12(lan.macaddr), mac12(id)],
       }, stations];
@@ -844,6 +866,7 @@
       const m = message;
       if (m.action === "reboot") await this.reboot(m.node);
       else if (m.action === "rename") await this.renameNode(m.node, m.value);
+      else if (m.action === "service") await this.setService(m.node, m.service, Boolean(m.value));
       else if (m.action === "leds") await this.setLeds(m.node, Boolean(m.value));
       else if (m.action === "radio") await this.setRadio(m.node || null, m.band, m.setting, m.value);
       else if (m.action === "restart_radio") await this.restartRadio(m.node, m.band);

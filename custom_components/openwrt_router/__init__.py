@@ -365,13 +365,14 @@ def ws_snapshot(
         vol.Required("action"): vol.In(
             [
                 "refresh", "reboot", "leds", "radio", "restart_radio", "kick", "block", "move",
-                "rename", "static_ip",
+                "rename", "static_ip", "service",
             ]
         ),
         vol.Optional("entry_id"): str,
         vol.Optional("node"): vol.Any(str, None),
         vol.Optional("band"): str,
         vol.Optional("setting"): vol.In(RADIO_SETTINGS),
+        vol.Optional("service"): str,
         vol.Optional("value"): vol.Any(str, bool),
         vol.Optional("mac"): str,
         vol.Optional("label"): vol.Any(str, None),
@@ -394,6 +395,10 @@ async def ws_action(
             await coordinator.async_run(api.reboot, msg["node"])
         elif action == "leds":
             await coordinator.async_run(api.set_leds, msg["node"], bool(msg["value"]))
+        elif action == "service":
+            await coordinator.async_run(
+                api.set_node_service, msg["node"], msg["service"], bool(msg["value"])
+            )
         elif action == "radio":
             await coordinator.async_run(
                 api.set_radio, msg.get("node"), msg["band"], msg["setting"], msg["value"]
