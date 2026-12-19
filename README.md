@@ -65,8 +65,8 @@ everything above you get, for what the router really offers:
 - **Fan, processor temperature, lights**, and whether a newer firmware is out.
 - **Services (actions)** `set_bands`, `send_sms`, `delete_sms` and `limit_client`.
 
-The GL.iNet account itself is linked from the router's panel only. A wrong password is tried
-once and then not again for half an hour, because the router locks the account after a few.
+A wrong password is tried once and then not again for half an hour, because the router locks
+the account after a few.
 
 ## Router side
 
