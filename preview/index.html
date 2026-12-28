@@ -8,9 +8,22 @@ body.light{--primary-background-color:#f3f5f8;--card-background-color:#fff;--pri
 import "../custom_components/openwrt_router/frontend/openwrt-router-panel.js";
 const snapshot = await (await fetch("snapshot.json")).json();
 if (location.hash === "#light") document.body.classList.add("light");
+// ?modem adds an invented modem, messages and services, to look at those pages without a GL.iNet router.
+if (location.search.includes("modem")) for (const net of snapshot.networks) if (net.data && !net.data.glinet) net.data.glinet = {
+  modem: { name: "Modem", operator: "Operatore", connected: true, enabled: true, apn: "internet", technology: "5G NSA", strength: 3, failover: true,
+    cells: [{ primary: true, band: "B3", bandwidth: 20, rsrp: -92, sinr: 14, strength: 3 }, { band: "n78", bandwidth: 80, rsrp: -98, sinr: 9, strength: 2 }],
+    sims: [{ slot: 1, name: "SIM 1", active: true, used_bytes: 182e9 }, { slot: 2, name: "SIM 2", esim: true }],
+    bands: { mode: "AUTO", locked: true, modes: ["AUTO", "NR5G", "LTE"], supported: { LTE: [1, 3, 7, 20, 28], "NR-NSA": [1, 3, 28, 78], "NR-SA": [28, 78] },
+      chosen: { LTE: [3, 7, 20], "NR-NSA": [78], "NR-SA": [78] } } },
+  sms: { unread: 1, received: [{ id: 2, from: "Operatore", date: "18:05", body: "Hai consumato l'80% dei dati della tua offerta.", unread: true },
+    { id: 1, from: "+39 340 000 0000", date: "ieri", body: "Codice di verifica: 000000" }] },
+  services: { adguard: true, tailscale: true, ddns: false, upnp: true }, links: {}, accounts: {}, dns: "auto" };
+// The speed moves a little at each reading, so the chart has something to draw.
+const live = () => { for (const net of snapshot.networks) if (net.data) { const t = net.data.totals; t.base = t.base || [t.down, t.up];
+  t.down = Math.max(0, t.base[0] * (0.4 + Math.random() * 1.6)); t.up = Math.max(0, t.base[1] * (0.4 + Math.random() * 1.6)); } return snapshot; };
 window.calls = [];
 const panel = document.createElement("openwrt-router-panel");
 panel.narrow = true;
-panel.hass = { language: "it", callWS: async (message) => { window.calls.push(message); if (message.type.endsWith("/snapshot")) return snapshot; await new Promise((r) => setTimeout(r, 400)); return { ok: true }; } };
+panel.hass = { language: "it", callWS: async (message) => { window.calls.push(message); if (message.type.endsWith("/snapshot")) return live(); await new Promise((r) => setTimeout(r, 400)); return { ok: true }; } };
 document.body.appendChild(panel);
 </script></body></html>
