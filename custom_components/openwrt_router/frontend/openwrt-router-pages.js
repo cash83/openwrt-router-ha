@@ -45,18 +45,18 @@
 *{box-sizing:border-box}
 h2,h3,p{font-family:inherit}
 label{display:block;margin:16px 2px 6px;font-size:13px;font-weight:600;color:var(--secondary-text-color)}
-input,textarea{width:100%;padding:14px;border:1px solid var(--divider-color);border-radius:14px;outline:none;
+input,textarea{width:100%;padding:14px;border:1px solid var(--divider-color);border-radius:12px;outline:none;
   background:var(--card-background-color);color:inherit;font:inherit;font-size:15px}
 textarea{min-height:104px;resize:none;font-family:ui-monospace,monospace;font-size:12.5px}
 input:focus,textarea:focus,select:focus{border-color:var(--primary-color)}
 button{font-family:inherit;cursor:pointer}
-button.main{width:100%;min-height:52px;margin-top:22px;border:0;border-radius:16px;background:var(--primary-color);
+button.main{width:100%;min-height:52px;margin-top:22px;border:0;border-radius:12px;background:var(--primary-color);
   color:#fff;font:inherit;font-size:16px;font-weight:600}
-button.plain{width:100%;min-height:48px;margin-top:10px;border:1px solid var(--divider-color);border-radius:16px;
+button.plain{width:100%;min-height:48px;margin-top:10px;border:1px solid var(--divider-color);border-radius:12px;
   background:none;color:inherit;font:inherit;font-size:15px}
 button.plain.danger{color:var(--error-color)}
 button.plain.small{width:auto;min-height:38px;margin:0;padding:0 14px;font-size:14px}
-.error{display:none;margin-top:16px;padding:12px 14px;border-radius:14px;font-size:14px;line-height:1.4;
+.error{display:none;margin-top:16px;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.4;
   background:color-mix(in srgb,var(--error-color) 16%,transparent);color:var(--error-color)}
 .error.show{display:block}
 .scrollx{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
@@ -67,7 +67,7 @@ button.plain.small{width:auto;min-height:38px;margin:0;padding:0 14px;font-size:
 #rmenu aside{width:min(88vw,360px);height:100%;overflow:auto;padding:14px 16px calc(20px + env(safe-area-inset-bottom));
   background:var(--card-background-color);box-shadow:-8px 0 30px rgba(0,0,0,.35)}
 #rmenu header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
-#rmenu h2{flex:1;margin:0;font-size:20px}
+#rmenu h2{flex:1;margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em}
 #rmenu h3{margin:20px 2px 6px;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--secondary-text-color)}
 #rmenu summary{display:flex;align-items:center;gap:8px;min-height:50px;padding:0 12px 0 2px;border-bottom:1px solid var(--divider-color);cursor:pointer;list-style:none}
 #rmenu summary::-webkit-details-marker{display:none}
@@ -77,7 +77,7 @@ button.plain.small{width:auto;min-height:38px;margin:0;padding:0 14px;font-size:
 #rmenu nav button{display:flex;align-items:center;width:100%;min-height:48px;padding:0 12px;border:0;border-bottom:1px solid var(--divider-color);
   background:none;color:inherit;font:inherit;font-size:15px;text-align:left}
 #rmenu nav button::after{content:"\203A";margin-left:auto;font-size:22px;color:var(--secondary-text-color)}
-select{width:100%;padding:14px;border:1px solid var(--divider-color);border-radius:14px;outline:none;
+select{width:100%;padding:14px;border:1px solid var(--divider-color);border-radius:12px;outline:none;
   background:var(--card-background-color);color:inherit;font:inherit;font-size:15px}
 #page{position:fixed;inset:0;z-index:55;display:none;flex-direction:column;background:var(--primary-background-color)}
 #page.show{display:flex}
@@ -120,7 +120,7 @@ button.li:active{background:color-mix(in srgb,var(--primary-color) 10%,transpare
 .dot.on{background:var(--success-color)}
 .meter{height:6px;margin:0 0 10px;border-radius:9px;background:var(--divider-color);overflow:hidden}
 .meter i{display:block;height:100%;border-radius:9px;background:var(--primary-color)}
-.pbtn{display:block;width:100%;min-height:46px;margin:10px 0;border:0;border-radius:14px;background:var(--primary-color);
+.pbtn{display:block;width:100%;min-height:46px;margin:10px 0;border:0;border-radius:12px;background:var(--primary-color);
   color:#fff;font:inherit;font-size:15px;font-weight:600}
 .pbtn.ghost{background:none;border:1px solid var(--divider-color);color:var(--primary-color)}
 .pbtn.danger{background:var(--error-color)}.pbtn:disabled{opacity:.55}
@@ -157,7 +157,7 @@ pre.out{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 
 #ask p{margin:4px 0 2px;font-size:13.5px;line-height:1.45;color:var(--secondary-text-color)}
 #askOk.danger{background:var(--error-color)}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:80;display:none;transform:translateX(-50%);
-  max-width:88vw;padding:11px 16px;border-radius:14px;background:#222;color:#fff;font-size:14px;box-shadow:0 8px 28px rgba(0,0,0,.4)}
+  max-width:88vw;padding:11px 16px;border-radius:12px;background:#222;color:#fff;font-size:14px;box-shadow:0 8px 28px rgba(0,0,0,.4)}
 #toast.show{display:block}
 `;
   const FRAME = `<div id="rmenu"><aside>

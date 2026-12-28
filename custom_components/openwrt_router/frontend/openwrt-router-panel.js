@@ -5,7 +5,11 @@
 
 const TEXT = {
   it: {
-    title: "Wi-Fi di casa", online: "Internet attivo", offline: "Internet assente",
+    title: "Wi-Fi di casa", overview: "Panoramica", eyeNet: "Rete", eyeInternet: "Internet", speed: "Velocità Internet",
+    peak: "picco", activeServices: "Servizi attivi", manage: "Gestisci", noServices: "Nessun servizio acceso", live: "Dal vivo", freshOne: "1 dispositivo nuovo", freshMany: "{n} dispositivi nuovi",
+    freshNote: "Mai visti prima su questa rete", show: "Guarda", tabNet: "Nodi", tabMobile: "Modem", tabServices: "Servizi",
+    kpiRouter: "Router", kpiWifi: "Wi-Fi", pillUp: "Connesso", pillDown: "Assente",
+    online: "Internet attivo", offline: "Internet assente",
     publicIp: "IP pubblico", download: "Download", upload: "Upload", devices: "Dispositivi",
     nodes: "Nodi", main: "Router principale", satellite: "Nodo mesh", unreachable: "Non raggiungibile",
     link: "Collegamento", cable: "via cavo", cpu: "CPU", ram: "Memoria", up: "Acceso da",
@@ -72,7 +76,11 @@ const TEXT = {
     zerotierNeed: "Serve l'ID della tua rete", zerotierText: "Lo trovi sul sito di ZeroTier, dove crei la rete. Dopo aver collegato il router, autorizzalo lì.", zerotierId: "ID della rete, 16 caratteri", zerotierSite: "Apri il sito di ZeroTier", badZerotier: "L'ID della rete ha 16 caratteri: cifre e lettere dalla A alla F.",
   },
   en: {
-    title: "Home Wi-Fi", online: "Internet is up", offline: "No internet",
+    title: "Home Wi-Fi", overview: "Overview", eyeNet: "Network", eyeInternet: "Internet", speed: "Internet speed",
+    peak: "peak", activeServices: "Active services", manage: "Manage", noServices: "No service is on", live: "Live", freshOne: "1 new device", freshMany: "{n} new devices",
+    freshNote: "Never seen on this network before", show: "Show", tabNet: "Nodes", tabMobile: "Modem", tabServices: "Services",
+    kpiRouter: "Router", kpiWifi: "Wi-Fi", pillUp: "Connected", pillDown: "Down",
+    online: "Internet is up", offline: "No internet",
     publicIp: "Public IP", download: "Download", upload: "Upload", devices: "Devices",
     nodes: "Nodes", main: "Main router", satellite: "Mesh node", unreachable: "Unreachable",
     link: "Link", cable: "by cable", cpu: "CPU", ram: "Memory", up: "Running for",
@@ -153,9 +161,19 @@ const ICON = {
   tune: "M3 17v2h6v-2H3M3 5v2h10V5H3m10 16v-2h8v-2h-8v-2h-2v6h2M7 9v2H3v2h4v2h2V9H7m14 4v-2H11v2h10m-6-4h2V7h4V5h-4V3h-2v6z",
   close: "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z",
   chevron: "M7.41 8.58L12 13.17l4.59-4.59L18 10l-6 6-6-6 1.41-1.42z",
+  dashboard: "M13 3v6h8V3m-8 18h8V11h-8M3 21h8v-6H3m0-2h8V3H3v10z",
+  devices: "M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6m19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1m-1 9h-4v-7h4v7z",
+  wifi: "M12 21l3.6-4.8A6 6 0 0 0 12 15a6 6 0 0 0-3.6 1.2L12 21m0-18C7.95 3 4.21 4.34 1.2 6.6L3 9a15 15 0 0 1 9-3 15 15 0 0 1 9 3l1.8-2.4C19.79 4.34 16.05 3 12 3m0 6c-2.7 0-5.19.89-7.2 2.4l1.8 2.4A9 9 0 0 1 12 12a9 9 0 0 1 5.4 1.8l1.8-2.4A11.95 11.95 0 0 0 12 9z",
+  signal: "M3 21h3v-3H3m5 3h3v-7H8m5 7h3V9h-3m5 12h3V3h-3v18z",
+  apps: "M16 20h4v-4h-4m0-2h4v-4h-4m-6-2h4V4h-4m6 4h4V4h-4m-6 10h4v-4h-4m-6 4h4v-4H4m0 10h4v-4H4m6 4h4v-4h-4M4 8h4V4H4v4z",
+  web: "M16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2m-5.15 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56M14.34 14H9.66c-.1-.66-.16-1.32-.16-2s.06-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2M12 19.96c-.83-1.2-1.5-2.53-1.91-3.96h3.82c-.41 1.43-1.08 2.76-1.91 3.96M8 8H5.08A7.92 7.92 0 0 1 9.4 4.44C8.8 5.55 8.35 6.75 8 8m-2.92 8H8c.35 1.25.8 2.45 1.4 3.56A8 8 0 0 1 5.08 16m-.82-2C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2M12 4.03c.83 1.2 1.5 2.54 1.91 3.97h-3.82c.41-1.43 1.08-2.77 1.91-3.97M18.92 8h-2.95a15.65 15.65 0 0 0-1.38-3.56c1.84.63 3.37 1.9 4.33 3.56M12 2C6.47 2 2 6.5 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2z",
+  memory: "M17 17H7V7h10m4 4V9h-2V7a2 2 0 0 0-2-2h-2V3h-2v2h-2V3H9v2H7c-1.11 0-2 .89-2 2v2H3v2h2v2H3v2h2v2a2 2 0 0 0 2 2h2v2h2v-2h2v2h2v-2h2a2 2 0 0 0 2-2v-2h2v-2h-2v-2m-6 2h-2v-2h2m2-2H9v6h6V9z",
+  pulse: "M3 13h2.79l4.31-8.21 1.18 8.96 3.22-4.09L17.83 13H21v2h-4l-2.33-2.33-4.75 6.06-1.07-8.12L7 15H3v-2z",
+  shield: "M10 17l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9m-6-8L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z",
 };
 
-const SECTION_KEY = (id) => (id === "devices" ? "openwrtDevices" : `openwrtSection:${id}`);
+/** How many readings the speed chart keeps: one every five seconds. */
+const CHART_SLOTS = 40;
 
 const svg = (name, size = 20) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path fill="currentColor" d="${ICON[name]}"/></svg>`;
@@ -209,12 +227,19 @@ const duration = (seconds, t) => {
 };
 
 const STYLE = `
-:host{display:block;min-height:100vh;background:var(--primary-background-color,#111);color:var(--primary-text-color,#eee);
-  font-family:var(--paper-font-body1_-_font-family,Roboto,system-ui,sans-serif);
+:host{display:flex;flex-direction:column;min-height:100vh;background:var(--primary-background-color,#111);color:var(--primary-text-color,#eee);
+  font-family:var(--paper-font-body1_-_font-family,Roboto,system-ui,sans-serif);font-variant-numeric:tabular-nums;
   --ok:var(--success-color,#2e9d5b);--mid:var(--warning-color,#e0a100);--low:var(--error-color,#d6453d);
   --card:var(--card-background-color,#1c1c1e);--line:var(--divider-color,rgba(127,127,127,.25));
-  --soft:var(--secondary-text-color,#9a9a9f);--accent:var(--primary-color,#03a9f4)}
+  --soft:var(--secondary-text-color,#9a9a9f);--accent:var(--primary-color,#03a9f4);--ink:var(--primary-text-color,#eee);
+  --well:color-mix(in srgb,var(--ink) 5%,var(--card));--round:var(--ha-card-border-radius,14px);
+  --accent-soft:color-mix(in srgb,var(--accent) 14%,transparent);--accent-ink:color-mix(in srgb,var(--accent) 75%,var(--ink));
+  --ok-soft:color-mix(in srgb,var(--ok) 15%,transparent);--ok-ink:color-mix(in srgb,var(--ok) 75%,var(--ink));
+  --mid-soft:color-mix(in srgb,var(--mid) 16%,transparent);--mid-ink:color-mix(in srgb,var(--mid) 70%,var(--ink));
+  --low-soft:color-mix(in srgb,var(--low) 14%,transparent);--low-ink:color-mix(in srgb,var(--low) 78%,var(--ink));
+  --up:var(--accent-color,#8b7cf0)}
 *{box-sizing:border-box}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;height:56px;padding:0 8px;
   background:var(--app-header-background-color,var(--accent));color:var(--app-header-text-color,#fff)}
 header h1{flex:1;margin:0;font-size:20px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -224,31 +249,64 @@ header small{font-size:12px;opacity:.8;white-space:nowrap}
 .icon:active{background:rgba(255,255,255,.16)}
 .icon.spin svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-main{max-width:1040px;margin:0 auto;padding:14px 14px 96px;display:grid;gap:18px}
-h2{margin:6px 2px -6px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
-.card{background:var(--card);border-radius:18px;padding:16px;box-shadow:var(--ha-card-box-shadow,0 1px 3px rgba(0,0,0,.18))}
-.hero{display:grid;gap:14px;background:linear-gradient(140deg,color-mix(in srgb,var(--accent) 26%,var(--card)),var(--card) 70%)}
-.hero .state{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600}
-.dot{width:12px;height:12px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 5px color-mix(in srgb,var(--ok) 25%,transparent)}
-.dot.off{background:var(--low);box-shadow:0 0 0 5px color-mix(in srgb,var(--low) 25%,transparent)}
-.hero .ip{margin-left:auto;font-size:12px;font-weight:400;color:var(--soft);text-align:right}
+main{flex:1;width:100%;max-width:1040px;margin:0 auto;padding:16px 14px 24px;display:grid;gap:14px;align-content:start}
+.page,#hero{display:grid;gap:14px;min-width:0}
+.phead{margin:0 2px}
+.eye{font-size:13px;font-weight:600;color:var(--soft)}
+h2{margin:2px 0 0;font-size:24px;font-weight:800;letter-spacing:-.025em;line-height:1.2}
+h3.sect{margin:8px 2px -4px;font-size:17px;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--round);padding:16px;box-shadow:var(--ha-card-box-shadow,none);min-width:0}
+.state{display:flex;align-items:center;gap:14px;font-size:14.5px;line-height:1.4}
+.dot{flex:none;width:12px;height:12px;margin-left:5px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 5px var(--ok-soft)}
+.dot.off{background:var(--low);box-shadow:0 0 0 5px var(--low-soft)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.kpi{display:grid;gap:3px;align-content:start;background:var(--card);border:1px solid var(--line);border-radius:var(--round);padding:12px;min-width:0;
+  box-shadow:var(--ha-card-box-shadow,none)}
+.kpi .lab{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--soft)}
+.kpi .lab svg{color:var(--accent-ink);flex:none}
+.kpi b{display:flex;align-items:center;gap:8px;min-height:27px;font-size:19px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi b small{font-size:12.5px;font-weight:500;letter-spacing:0;color:var(--soft)}
+.kpi .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:0 10px;border-radius:99px;background:var(--accent-soft);color:var(--accent-ink);
+  font-size:12px;font-weight:600;letter-spacing:0;white-space:nowrap}
+.pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.ok{background:var(--ok-soft);color:var(--ok-ink)}.pill.mid{background:var(--mid-soft);color:var(--mid-ink)}.pill.low{background:var(--low-soft);color:var(--low-ink)}
+.pill.live i{animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.chead{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.chead>svg{color:var(--accent-ink);flex:none}.chead h3{flex:1;min-width:0}
+.speeds{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:10px}
+.speeds>span{display:grid;font-size:12.5px;color:var(--soft)}
+.speeds b{font-size:24px;font-weight:800;letter-spacing:-.03em;line-height:1.15;white-space:nowrap}
+.speeds .d b{color:var(--accent-ink)}.speeds .u b{color:var(--up)}.speeds .u{text-align:right}
+.chart{position:relative;height:150px;background:var(--well);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.chart svg{display:block;width:100%;height:100%}
+.chart .peak{position:absolute;top:6px;left:9px;font-size:11px;color:var(--soft)}
+.chart .peak.low{top:auto;bottom:6px}
+.active{display:flex;flex-wrap:wrap;gap:8px}
+.active .pill{min-height:30px;padding:0 12px;font-size:13px}
+.facts{display:grid;padding:4px 16px}
+.facts>div{display:flex;align-items:baseline;gap:12px;min-height:44px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+.facts>div:last-child{border-bottom:0}
+.facts span{flex:1;color:var(--soft)}.facts b{font-weight:600;text-align:right;overflow-wrap:anywhere}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.tile{background:color-mix(in srgb,var(--card) 70%,transparent);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
-.tile b{display:flex;align-items:center;gap:3px;font-size:19px;font-weight:650;white-space:nowrap;overflow:hidden}
+.tile{background:var(--well);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.tile b{display:flex;align-items:center;gap:3px;font-size:19px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden}
 .tile b svg{color:var(--accent);flex:none}
 .tile span{display:block;font-size:12px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.facts{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--soft)}
-.facts b{color:var(--primary-text-color);font-weight:500}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
 .node .top{display:flex;align-items:center;gap:12px}
-.avatar{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;flex:none;
-  background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
-.node.off .avatar{background:color-mix(in srgb,var(--low) 18%,transparent);color:var(--low)}
-.node h3,.band h3{margin:0;font-size:17px;font-weight:600}
+.avatar{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;flex:none;font-weight:700;
+  background:var(--accent-soft);color:var(--accent-ink)}
+.avatar.sm{width:38px;height:38px;border-radius:11px}
+.avatar.warn{background:var(--card);color:var(--mid-ink)}
+.node.off .avatar,.row.blocked .avatar{background:var(--low-soft);color:var(--low-ink)}
+.node h3,.band h3{margin:0;font-size:17px;font-weight:700}
 .sub{font-size:12.5px;color:var(--soft)}
 .count{margin-left:auto;text-align:right}
-.count b{display:block;font-size:26px;font-weight:650;line-height:1}
-.split{display:flex;height:8px;margin:14px 0 6px;border-radius:99px;overflow:hidden;background:var(--line)}
+.count b{display:block;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.split{display:flex;height:8px;margin:14px 0 6px;border-radius:99px;overflow:hidden;background:var(--well);border:1px solid var(--line)}
 .split i{display:block}
 .split .a{background:var(--mid)}.split .b{background:var(--accent)}.split .c{background:var(--soft)}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--soft)}
@@ -257,10 +315,10 @@ h2{margin:6px 2px -6px;font-size:13px;font-weight:600;letter-spacing:.06em;text-
 .linkrow .sub{margin-left:auto;text-align:right}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 13px;border:1px solid var(--line);border-radius:99px;
-  background:none;color:inherit;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
-.chip.on{background:color-mix(in srgb,var(--accent) 20%,transparent);border-color:var(--accent);color:var(--accent)}
-.chip.static{cursor:default;color:var(--soft)}
-.chip.danger{color:var(--low)}
+  background:var(--card);color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink)}
+.chip.static{cursor:default;font-weight:500;color:var(--soft);background:var(--well)}
+.chip.danger{color:var(--low-ink)}
 .bars{display:inline-flex;align-items:flex-end;gap:2px;height:16px;flex:none}
 .bars i{width:4px;border-radius:2px;background:var(--line)}
 .bars.ok i.on{background:var(--ok)}.bars.mid i.on{background:var(--mid)}.bars.low i.on{background:var(--low)}
@@ -274,35 +332,36 @@ summary{display:flex;align-items:center;gap:6px;min-height:44px;font-size:13.5px
 summary::-webkit-details-marker{display:none}
 summary svg{margin-left:auto;flex:none;transition:transform .15s}
 details[open]>summary svg{transform:rotate(180deg)}
-.sec,.fold{margin:0;border:0;min-width:0}.sec>summary{padding:0 16px;min-height:54px}.sec h2{margin:0}
-.sec[open]>summary{margin-bottom:12px}.sec .tools{margin-bottom:10px}.fold>summary{color:inherit}
+.fold{margin:0;border:0;min-width:0}.fold>summary{color:inherit}
 .field{display:flex;align-items:center;gap:10px;min-height:46px;font-size:14px}
 .field label{flex:1}.field small{display:block;color:var(--soft);font-size:11.5px}
 select{max-width:58%;min-height:38px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit;font-size:14px}
 .tools{display:grid;gap:10px}
-input[type=search],input[type=text],input[type=tel],input[type=number]{width:100%;height:46px;padding:0 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:inherit;font:inherit;font-size:15px;outline:none}
+input[type=search],input[type=text],input[type=tel],input[type=number]{width:100%;height:46px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:inherit;font:inherit;font-size:15px;outline:none}
 input[type=search]:focus,input[type=text]:focus,input[type=tel]:focus,input[type=number]:focus{border-color:var(--accent)}
 .scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .scroll::-webkit-scrollbar{display:none}
+.fresh{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--mid);border-radius:var(--round);background:var(--mid-soft)}
+.fresh .who{flex:1;min-width:0}.fresh .who b{display:block;font-size:15px}.fresh .who span{display:block;font-size:12.5px;color:var(--soft)}
 .list{padding:4px 0}
 .row{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:8px 16px;border:0;border-bottom:1px solid var(--line);
   background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .row:last-child{border-bottom:0}
-.row:active{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.row:active{background:var(--accent-soft)}
 .row .who{flex:1;min-width:0}
-.row .who b{display:block;font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .who b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .who span{display:block;font-size:12px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .flow{text-align:right;font-size:11.5px;color:var(--soft);white-space:nowrap;flex:none}
-.row .flow b{display:block;font-weight:500;color:var(--primary-text-color)}
-.tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--accent);color:#fff;font-size:10.5px;font-weight:600;font-style:normal;vertical-align:middle;text-transform:uppercase;letter-spacing:.04em}
-.row.blocked .who b{color:var(--low);text-decoration:line-through}
+.row .flow b{display:block;font-weight:600;color:var(--primary-text-color)}
+.tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:var(--mid-soft);color:var(--mid-ink);font-size:11px;font-weight:600;font-style:normal;vertical-align:middle}
+.row.blocked .who b{color:var(--low-ink);text-decoration:line-through}
 .cell{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line);font-size:13.5px}
 .cell:last-child{border-bottom:0}.cell b{min-width:40px;font-size:15px}.cell>.sub{margin-left:auto;text-align:right}
-.card h3.title{margin:0;font-size:17px;font-weight:600}
-.badge{padding:3px 10px;border-radius:99px;background:var(--accent);color:#fff;font-size:12.5px;font-weight:650;white-space:nowrap}
-.badge.off{background:var(--soft)}
-h4{display:flex;align-items:center;gap:8px;margin:14px 0 0;font-size:13px;font-weight:600;color:var(--soft)}
-h4 button{margin:0;min-height:36px;padding:0 8px;border:0;background:none;color:var(--accent);font:inherit;font-size:12.5px;cursor:pointer}
+.card h3.title{margin:0;font-size:17px;font-weight:700}
+.badge{padding:3px 10px;border-radius:99px;background:var(--accent-soft);color:var(--accent-ink);font-size:12.5px;font-weight:700;white-space:nowrap}
+.badge.off{background:var(--well);color:var(--soft)}
+h4{display:flex;align-items:center;gap:8px;margin:14px 0 0;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+h4 button{margin:0;min-height:36px;padding:0 8px;border:0;background:none;color:var(--accent-ink);font:inherit;font-size:12.5px;letter-spacing:0;text-transform:none;cursor:pointer}
 h4 button:first-of-type{margin-left:auto}
 .bandset{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .bandset .chip{min-width:48px;justify-content:center;padding:0 10px}
@@ -312,42 +371,52 @@ h4 button:first-of-type{margin-left:auto}
 .msg .head{display:flex;align-items:center;gap:8px}.msg .head b{overflow-wrap:anywhere}
 .msg .head .sub{margin-left:auto;white-space:nowrap}
 .msg .head button{display:grid;place-items:center;flex:none;width:36px;height:36px;border:0;border-radius:50%;background:none;color:var(--soft);cursor:pointer}
-textarea{width:100%;min-height:110px;margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:inherit;font:inherit;font-size:15px;resize:vertical;outline:none}
+textarea{width:100%;min-height:110px;margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:inherit;font:inherit;font-size:15px;resize:vertical;outline:none}
 textarea:focus{border-color:var(--accent)}
 input[type=range]{width:46%;accent-color:var(--accent)}
 [hidden]{display:none!important}
-#stale .state{display:flex;align-items:center;gap:14px;font-size:14.5px;line-height:1.4}#stale .dot{flex:none;margin-left:5px}
-main.silent>:not(#networks):not(#hero){display:none}
+main.silent>.page:not([data-page=home]){display:none!important}
+main.silent>.page[data-page=home]{display:grid!important}
+main.silent .phead{display:none}
 .empty{padding:28px;text-align:center;color:var(--soft)}
+.tabs{position:sticky;bottom:0;z-index:6;display:flex;justify-content:center;gap:2px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+  background:var(--card);border-top:1px solid var(--line)}
+.tabs button{flex:1;max-width:160px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:6px 2px;
+  border:0;border-radius:12px;background:none;color:var(--soft);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
+.tabs button span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs button[aria-current=page]{background:var(--accent-soft);color:var(--accent-ink)}
 .veil{position:fixed;inset:0;z-index:20;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55)}
 .veil.open{display:flex}
 .sheet{width:100%;max-width:520px;max-height:88vh;overflow:auto;padding:8px 18px calc(18px + env(safe-area-inset-bottom));
   background:var(--card);border-radius:22px 22px 0 0;animation:rise .18s ease-out}
 @keyframes rise{from{transform:translateY(24px)}}
 .grip{width:40px;height:4px;margin:6px auto 12px;border-radius:9px;background:var(--line)}
-.sheet h3{margin:0 0 2px;font-size:19px}
+.sheet h3{margin:0 0 2px;font-size:19px;font-weight:800;letter-spacing:-.02em}
 .shead{display:flex;align-items:flex-start;gap:12px}
 .shead>div{flex:1;min-width:0}
 .sheetx{flex:none;display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin-top:-2px;
   border:0;border-radius:50%;background:var(--line);color:inherit;cursor:pointer}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:16px 0;font-size:14px}
 .kv dt{color:var(--soft)}.kv dt small{font-size:11.5px}.kv dd{margin:0;text-align:right;word-break:break-all}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:10px;border:0;border-radius:14px;
-  background:var(--accent);color:#fff;font:inherit;font-size:15px;font-weight:500;cursor:pointer}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:10px;border:0;border-radius:12px;
+  background:var(--accent);color:var(--text-primary-color,#fff);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 .btn.ghost{background:none;border:1px solid var(--line);color:inherit}
-.btn.danger{background:var(--low)}
-.btn.ghost.danger{background:none;border-color:var(--low);color:var(--low)}
-.mini{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:none;color:var(--accent);font:inherit;font-size:13px;text-decoration:none;cursor:pointer}
+.btn.danger{background:var(--low);color:#fff}
+.btn.ghost.danger{background:none;border-color:var(--low);color:var(--low-ink)}
+.mini{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:none;color:var(--accent-ink);font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
 .mini.gear{width:36px;padding:0;border-radius:50%}
+.mini.solid{border-color:var(--accent);background:var(--accent);color:var(--text-primary-color,#fff)}
 .field input[type=text]{width:58%;height:38px;padding:0 10px;border-radius:10px;font-size:14px}
 .toggle:disabled,select:disabled{opacity:.45;cursor:default}
 a.btn{box-sizing:border-box;text-decoration:none}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.toast{position:fixed;left:50%;box-sizing:border-box;width:max-content;bottom:calc(22px + env(safe-area-inset-bottom));z-index:30;transform:translate(-50%,120px);
+.toast{position:fixed;left:50%;box-sizing:border-box;width:max-content;bottom:calc(88px + env(safe-area-inset-bottom));z-index:30;transform:translate(-50%,160px);
   max-width:92vw;padding:12px 18px;border-radius:99px;background:#222;color:#fff;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.4);transition:transform .2s}
 .toast.show{transform:translate(-50%,0)}
 .toast.bad{background:var(--low)}
-@media (max-width:420px){main{padding:12px 10px 96px}.tile{padding:10px 9px}.tile b{font-size:16.5px}.card{padding:14px}.row{padding:8px 14px}}
+@media (max-width:700px){.kpis{grid-template-columns:1fr 1fr}}
+@media (max-width:420px){main{padding:14px 10px 20px}.tile{padding:10px 9px}.tile b{font-size:16.5px}.card{padding:14px}.row{padding:8px 14px}.facts{padding:2px 14px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
 
 class OpenWrtRouterPanel extends HTMLElement {
@@ -362,7 +431,10 @@ class OpenWrtRouterPanel extends HTMLElement {
     this._loadedAt = 0;
     this._openDetails = new Set();
     this._draft = null;
+    this._history = {};
+    this._hiddenTabs = new Set(["mobile", "services"]);
     try { this._chosen = localStorage.getItem("openwrtNetwork"); } catch (error) { this._chosen = null; }
+    try { this._tab = localStorage.getItem("openwrtTab") || "home"; } catch (error) { this._tab = "home"; }
   }
 
   set hass(hass) {
@@ -419,8 +491,9 @@ class OpenWrtRouterPanel extends HTMLElement {
     // Once followed, reloading the page must not open it again.
     history.replaceState(history.state, "", "/openwrt-router");
     this._openDetails.add("sms");
-    this.shadowRoot.getElementById("mobileTitle").open = true;
+    this._tab = "mobile";
     this._renderMobile();
+    this._showTab("mobile");
     const card = this.shadowRoot.getElementById("sms");
     if (card) card.scrollIntoView({ block: "center" });
     const found = sms.received.find((m) => String(m.id) === message);
@@ -450,15 +523,10 @@ class OpenWrtRouterPanel extends HTMLElement {
     clearInterval(this._clock);
   }
 
-  /** Whether the person left this section open: each one remembers it. */
-  _isOpen(id) {
-    try { return localStorage.getItem(SECTION_KEY(id)) === "open" ? "open" : ""; } catch (error) { return ""; }
-  }
-
   _build() {
     const t = this.t;
-    const fold = (id, title, more = "") => `<details class="sec" id="${id}" ${more} ${this._isOpen(id)}>
-          <summary class="card"><h2>${esc(title)}</h2>${svg("chevron", 24)}</summary>`;
+    const head = (eye, title, id = "") => `<div class="phead"><div class="eye">${esc(eye)}</div><h2 ${id}>${esc(title)}</h2></div>`;
+    const tab = (id, icon, label) => `<button data-tab="${id}">${svg(icon, 22)}<span>${esc(label)}</span></button>`;
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
       <header>
         <button class="icon" id="menu" aria-label="Menu">${svg("menu", 24)}</button>
@@ -469,20 +537,22 @@ class OpenWrtRouterPanel extends HTMLElement {
       <main>
         <div class="scroll" id="networks" hidden></div>
         <section class="card" id="stale" hidden></section>
-        <section class="card hero" id="hero"></section>
-        ${fold("mobileTitle", t.mobile, "hidden")}<section class="grid" id="mobile" hidden></section></details>
-        ${fold("nodesTitle", t.nodes)}<section class="grid" id="nodes"></section></details>
-        ${fold("wifiTitle", t.wifi)}<section class="grid" id="wifi"></section></details>
-        ${fold("servicesTitle", t.services, "hidden")}<section class="card" id="services" hidden></section></details>
-        <details class="sec" id="devices" ${this._isOpen("devices")}>
-          <summary class="card"><h2 id="clientsTitle">${esc(t.clients)}</h2>${svg("chevron", 24)}</summary>
+        <div class="page" data-page="home">${head(t.eyeNet, t.overview)}<section id="hero"></section></div>
+        <div class="page" data-page="devices">${head(t.eyeNet, t.clients, 'id="clientsTitle"')}
           <section class="tools">
             <input type="search" id="search" placeholder="${esc(t.search)}" autocomplete="off">
             <div class="scroll" id="filters"></div>
           </section>
+          <section class="fresh" id="fresh" hidden></section>
           <section class="card list" id="clients" style="padding:0"></section>
-        </details>
+        </div>
+        <div class="page" data-page="net">${head(t.eyeNet, t.nodes)}<section class="grid" id="nodes"></section>
+          <h3 class="sect">${esc(t.wifi)}</h3><section class="grid" id="wifi"></section></div>
+        <div class="page" data-page="mobile">${head(t.eyeInternet, t.mobile)}<section class="grid" id="mobile" hidden></section></div>
+        <div class="page" data-page="services">${head(t.kpiRouter, t.services)}<section class="card" id="services" hidden></section></div>
       </main>
+      <nav class="tabs" id="tabs">${tab("home", "dashboard", t.overview)}${tab("devices", "devices", t.devices)}${tab("net", "router", t.tabNet)}${
+        tab("mobile", "signal", t.tabMobile)}${tab("services", "apps", t.tabServices)}</nav>
       <div class="veil" id="veil"><div class="sheet" id="sheet"></div></div>
       <div class="toast" id="toast"></div>`;
     const root = this.shadowRoot;
@@ -514,15 +584,32 @@ class OpenWrtRouterPanel extends HTMLElement {
       if (event.target.id === "fan") root.getElementById("fan-value").textContent = `${event.target.value} °C`;
     });
     root.addEventListener("toggle", (event) => {
-      if (event.target.classList.contains("sec")) {
-        try { localStorage.setItem(SECTION_KEY(event.target.id), event.target.open ? "open" : "closed"); } catch (error) { /* not kept */ }
-        return;
-      }
       const id = event.target.dataset && event.target.dataset.keep;
       if (!id) return;
       if (event.target.open) this._openDetails.add(id);
       else this._openDetails.delete(id);
     }, true);
+    this._showTab(this._tab);
+  }
+
+  /** One page at a time, chosen from the bar at the bottom. A page with nothing to show gives way to the overview. */
+  _showTab(wanted) {
+    const root = this.shadowRoot;
+    const id = this._hiddenTabs.has(wanted) || !root.querySelector(`.page[data-page="${wanted}"]`) ? "home" : wanted;
+    for (const page of root.querySelectorAll(".page")) page.hidden = page.dataset.page !== id;
+    for (const tab of root.querySelectorAll("#tabs button")) {
+      tab.hidden = this._hiddenTabs.has(tab.dataset.tab);
+      if (tab.dataset.tab === id) tab.setAttribute("aria-current", "page");
+      else tab.removeAttribute("aria-current");
+    }
+  }
+
+  /** The modem and the services have a page only on routers that have them. */
+  _tabHidden(id, hidden) {
+    if (hidden === this._hiddenTabs.has(id)) return;
+    if (hidden) this._hiddenTabs.add(id);
+    else this._hiddenTabs.delete(id);
+    this._showTab(this._tab);
   }
 
   get net() { return this._networks.find((n) => n.entry_id === this._chosen) || this._networks[0]; }
@@ -534,6 +621,12 @@ class OpenWrtRouterPanel extends HTMLElement {
       const reply = await this._hass.callWS({ type: "openwrt_router/snapshot" });
       this._networks = reply.networks || [];
       this._loadedAt = Date.now();
+      for (const net of this._networks) {
+        if (!net.data || net.ok === false) continue;
+        const kept = this._history[net.entry_id] || (this._history[net.entry_id] = []);
+        kept.push({ down: net.data.totals.down || 0, up: net.data.totals.up || 0 });
+        if (kept.length > CHART_SLOTS) kept.shift();
+      }
       if (this._link) this._followLink();
       else this._render();
     } catch (error) {
@@ -559,7 +652,7 @@ class OpenWrtRouterPanel extends HTMLElement {
     stale.hidden = !data || this.net.ok !== false;
     stale.innerHTML = stale.hidden ? "" : `<div class="state"><span class="dot off"></span>${esc(this.net.problem || this.t.noData)} ${esc(this.t.stale)}</div>`;
     if (!data) {
-      root.getElementById("hero").innerHTML = `<div class="state"><span class="dot off"></span>${esc((this.net && this.net.problem) || this.t.noData)}</div>`;
+      root.getElementById("hero").innerHTML = `<article class="card"><div class="state"><span class="dot off"></span>${esc((this.net && this.net.problem) || this.t.noData)}</div></article>`;
       return;
     }
     this._renderHero();
@@ -593,7 +686,8 @@ class OpenWrtRouterPanel extends HTMLElement {
   _renderMobile() {
     const t = this.t, gl = this.data.glinet, modem = gl && gl.modem;
     const box = this.shadowRoot.getElementById("mobile");
-    this.shadowRoot.getElementById("mobileTitle").hidden = box.hidden = !modem;
+    box.hidden = !modem;
+    this._tabHidden("mobile", !modem);
     if (!modem) { box.innerHTML = ""; return; }
     const number = (value, unit) => (value == null ? "—" : `${value} ${unit}`);
     const toggle = (action, on, small = true) =>
@@ -710,7 +804,8 @@ class OpenWrtRouterPanel extends HTMLElement {
     }
     if (gl.dns) rows.unshift(`<div class="field">${named(t.dns, t.dnsModes[gl.dns] || gl.dns)}${gear("dns", t.dns)}</div>`);
     if (web(links.panel)) rows.push(`<a class="btn ghost" href="${esc(links.panel)}" target="_blank" rel="noopener noreferrer">${esc(t.routerPanel)}</a>`);
-    this.shadowRoot.getElementById("servicesTitle").hidden = box.hidden = !rows.length && !update;
+    box.hidden = !rows.length && !update;
+    this._tabHidden("services", box.hidden);
     box.innerHTML = update + rows.join("");
   }
 
@@ -942,26 +1037,81 @@ class OpenWrtRouterPanel extends HTMLElement {
 
   _renderHero() {
     const t = this.t, { network, totals, nodes, main } = this.data;
-    const up = network.wan_up;
+    const up = network.wan_up, node = nodes[main], modem = this.data.glinet && this.data.glinet.modem;
     const top = (entry, key) => entry && entry[key] > 0.05 ? `${esc(entry.name)} · ${rate(entry[key])}` : "—";
     const used = Object.values(this.data.clients).reduce(
       (sum, c) => ({ down: sum.down + (c.used_down || 0), up: sum.up + (c.used_up || 0) }), { down: 0, up: 0 });
+    const kpi = (icon, label, value, note) =>
+      `<div class="kpi"><span class="lab">${svg(icon, 16)}${esc(label)}</span><b>${value}</b><span class="sub">${note}</span></div>`;
+    const fact = (label, value) => `<div><span>${esc(label)}</span><b>${value}</b></div>`;
+    const known = (this.data.glinet && this.data.glinet.services) || Object.values(nodes).some((n) => n.services);
+    const active = known ? this._activeServices() : [];
     this.shadowRoot.getElementById("hero").innerHTML = `
-      <div class="state"><span class="dot ${up ? "" : "off"}"></span>${esc(up ? t.online : t.offline)}
-        <span class="ip">${esc(t.publicIp)}<br><b>${esc(network.public_ip || "—")}</b></span></div>
-      <div class="tiles">
-        <div class="tile"><b>${svg("down", 18)}${esc(rate(totals.down))}</b><span>${esc(t.download)}</span></div>
-        <div class="tile"><b>${svg("up", 18)}${esc(rate(totals.up))}</b><span>${esc(t.upload)}</span></div>
-        <div class="tile"><b>${totals.clients}</b><span>${esc(t.devices)}</span></div>
+      <div class="kpis">
+        ${kpi("web", t.eyeInternet, `<span class="pill ${up ? "ok" : "low"}"><i></i>${esc(up ? t.pillUp : t.pillDown)}</span>`,
+          `<span class="mono" title="${esc(t.publicIp)}">${esc(network.public_ip || "—")}</span>`)}
+        ${kpi("router", t.kpiRouter, esc(node.name), `${esc(t.up)} ${esc(duration(node.uptime, t))}`)}
+        ${kpi("wifi", t.kpiWifi, `${totals.clients} <small>${esc(t.devices.toLowerCase())}</small>`,
+          `2,4 GHz ${totals.wifi_2g} · 5 GHz ${totals.wifi_5g}${totals.wired ? ` · ${esc(t.wired)} ${totals.wired}` : ""}`)}
+        ${modem
+          ? kpi("signal", t.tabMobile, `${esc(modem.technology || "—")} ${steps(modem.strength)}`, esc(modem.operator || modem.name || "—"))
+          : kpi("memory", t.cpu, `${node.cpu ?? "—"}%`, `${esc(t.ram)} ${node.ram ?? "—"}%`)}
       </div>
-      <div class="facts">
-        <span>${esc(t.topDown)}: <b>${top(totals.top_down, "down")}</b></span>
-        <span>${esc(t.topUp)}: <b>${top(totals.top_up, "up")}</b></span>
-        <span>${esc(t.usageTotal)}: <b>↓ ${size(used.down)} · ↑ ${size(used.up)}</b></span>
-        <span>${esc(t.total)}: <b>${size(network.download_mb)}</b></span>
-        <span>${esc(t.totalUp)}: <b>${size(network.upload_mb)}</b></span>
-        <span>${esc(t.up)}: <b>${esc(duration(nodes[main].uptime, t))}</b></span>
-      </div>`;
+      <article class="card">
+        <div class="chead">${svg("pulse", 20)}<h3 class="title">${esc(t.speed)}</h3>${this.net.ok === false ? "" : `<span class="pill ok live"><i></i>${esc(t.live)}</span>`}</div>
+        <div class="speeds"><span class="d">${esc(t.download)}<b>${esc(rate(totals.down))}</b></span><span class="u">${esc(t.upload)}<b>${esc(rate(totals.up))}</b></span></div>
+        ${this._chart()}
+      </article>
+      ${known ? `<article class="card">
+        <div class="chead">${svg("apps", 20)}<h3 class="title">${esc(t.activeServices)}</h3><button class="mini" data-tab="services">${esc(t.manage)}</button></div>
+        <div class="active">${active.map((name) => `<span class="pill ok"><i></i>${esc(name)}</span>`).join("") || `<span class="sub">${esc(t.noServices)}</span>`}</div>
+      </article>` : ""}
+      <article class="card facts">
+        ${fact(t.topDown, top(totals.top_down, "down"))}${fact(t.topUp, top(totals.top_up, "up"))}
+        ${fact(t.usageTotal, `↓ ${size(used.down)} · ↑ ${size(used.up)}`)}
+        ${fact(t.total, size(network.download_mb))}${fact(t.totalUp, size(network.upload_mb))}
+      </article>`;
+  }
+
+  /** The services that are on; with more than one node, which node runs them. */
+  _activeServices() {
+    const t = this.t, gl = this.data.glinet || {}, nodes = Object.values(this.data.nodes), found = [];
+    for (const [key, on] of Object.entries(gl.services || {})) {
+      if (on) found.push(key.startsWith("nas_") ? `${t.storage} ${SHARES[key.slice(4)] || key.slice(4).toUpperCase()}` : SERVICES[key] || key);
+    }
+    for (const tunnel of gl.tunnels || []) if (tunnel.enabled) found.push(`${t.vpn} ${tunnel.name}`);
+    for (const node of nodes) {
+      for (const [key, on] of Object.entries((node.online && node.services) || {})) {
+        if (on) found.push(nodes.length > 1 ? `${SERVICES[key] || key} · ${node.name}` : SERVICES[key] || key);
+      }
+    }
+    return found;
+  }
+
+  /** The last readings of the speed, newest on the right: download above the middle line, upload below it.
+   *  Each half has a scale of its own, so a small download still shows next to a large upload. */
+  _chart() {
+    const points = this._history[this.net.entry_id] || [];
+    const W = 320, H = 150, mid = H / 2, step = W / (CHART_SLOTS - 1);
+    const half = (key, sign, colour) => {
+      if (!points.length) return "";
+      const values = points.map((p) => p[key]), high = Math.max(...values), low = Math.min(...values);
+      const floor = Math.max(0, low - Math.max(high - low, high * 0.08, 0.001) * 0.6), span = high - floor || 1;
+      const dots = values.map((v, i) => [+(W - (points.length - 1 - i) * step).toFixed(1), +(mid + sign * (4 + ((v - floor) / span) * (mid - 14))).toFixed(1)]);
+      if (dots.length === 1) dots.unshift([+(dots[0][0] - step).toFixed(1), dots[0][1]]);
+      const line = dots.map((p, i) => {
+        if (!i) return `M${p[0]} ${p[1]}`;
+        const q = dots[i - 1], m = +((q[0] + p[0]) / 2).toFixed(1);
+        return `C${m} ${q[1]} ${m} ${p[1]} ${p[0]} ${p[1]}`;
+      }).join("");
+      return `<linearGradient id="fade-${key}" x1="0" y1="${sign < 0 ? 0 : 1}" x2="0" y2="${sign < 0 ? 1 : 0}"><stop offset="0" style="stop-color:${colour};stop-opacity:.42"/><stop offset="1" style="stop-color:${colour};stop-opacity:0"/></linearGradient>
+        <path d="${line}L${W} ${mid}L${dots[0][0]} ${mid}Z" fill="url(#fade-${key})"/>
+        <path d="${line}" fill="none" stroke="${colour}" stroke-width="2.2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+    };
+    const peak = (key) => (points.length ? `${this.t.peak} ${rate(Math.max(...points.map((p) => p[key])))}` : "");
+    return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(this.t.speed)}">
+      ${half("down", -1, "var(--accent)")}${half("up", 1, "var(--up)")}<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" stroke="var(--line)" vector-effect="non-scaling-stroke"/></svg>
+      <span class="peak">${esc(peak("down"))}</span><span class="peak low">${esc(peak("up"))}</span></div>`;
   }
 
   _renderNodes() {
@@ -1054,6 +1204,11 @@ class OpenWrtRouterPanel extends HTMLElement {
     const t = this.t;
     let list = Object.values(this.data.clients);
     const total = list.length;
+    const fresh = list.filter((c) => c.is_new).length, banner = this.shadowRoot.getElementById("fresh");
+    banner.hidden = !fresh || this._filter === "new";
+    banner.innerHTML = banner.hidden ? "" : `<span class="avatar warn">${svg("shield", 22)}</span>
+      <span class="who"><b>${esc(fresh === 1 ? t.freshOne : t.freshMany.replace("{n}", fresh))}</b><span>${esc(t.freshNote)}</span></span>
+      <button class="mini solid" data-filter="new">${esc(t.show)}</button>`;
     const [kind, value] = this._filter.split(/:(.*)/s);
     if (kind === "node") list = list.filter((c) => c.node_id === value);
     if (kind === "band") list = list.filter((c) => c.band === value);
@@ -1072,7 +1227,7 @@ class OpenWrtRouterPanel extends HTMLElement {
       list.length === total ? total : `${list.length} / ${total}`}`;
     this.shadowRoot.getElementById("clients").innerHTML = list.length ? list.map((c) => `
       <button class="row ${c.blocked ? "blocked" : ""}" data-client="${esc(c.mac)}">
-        ${c.band === "wired" ? `<span class="bars">${svg("cable", 18)}</span>` : bars(c.signal)}
+        <span class="avatar sm">${c.band === "wired" ? svg("cable", 18) : bars(c.signal)}</span>
         <span class="who"><b>${esc(c.name)}${c.is_new ? ` <em class="tag">${esc(t.isNew)}</em>` : ""}</b><span>${esc(c.node)} · ${esc(c.band === "wired" ? t.wired : c.connection)}${c.signal == null ? "" : ` · ${c.signal} dBm`}${c.ip ? ` · ${esc(c.ip)}` : ""}${
           !c.static_ip ? "" : c.static_ip === c.ip ? ` · ${esc(t.fixed)}` : ` · ${esc(t.fixed)} ${esc(c.static_ip)}`
         }</span></span>
@@ -1167,9 +1322,15 @@ class OpenWrtRouterPanel extends HTMLElement {
   }
 
   _click(event) {
-    const target = event.target.closest("[data-do],[data-filter],[data-sort],[data-client],[data-net]");
+    const target = event.target.closest("[data-do],[data-filter],[data-sort],[data-client],[data-net],[data-tab]");
     if (!target) return;
     const t = this.t, d = target.dataset;
+    if (d.tab) {
+      this._tab = d.tab;
+      try { localStorage.setItem("openwrtTab", d.tab); } catch (error) { /* not kept */ }
+      this._showTab(d.tab);
+      return window.scrollTo(0, 0);
+    }
     if (d.filter) { this._filter = d.filter; this._renderFilters(); return this._renderClients(); }
     if (d.sort) { this._sort = d.sort; this._renderFilters(); return this._renderClients(); }
     if (d.net) {

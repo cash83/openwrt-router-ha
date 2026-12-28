@@ -95,11 +95,17 @@ type "Integration", install "OpenWrt Router" and restart Home Assistant. By hand
 `custom_components/openwrt_router` into the `custom_components` folder and restart.
 Then add "OpenWrt Router" from Settings > Devices & services.
 
+## Look
+
+The page follows the theme of Home Assistant: its colours, card corners and shadows. The layout
+(pages chosen from a bar at the bottom, tiles with one figure each, the live speed chart) takes after
+[OpenHome OS](https://github.com/smazumdar261-IN/openhome-os) by smazumdar261-IN; no code of it is used.
+
 ## Development
 
     python -m pytest tests            # no Home Assistant needed; with Node.js the app is checked too
     python tools/make_translations.py # after editing the texts
-    python -m http.server 8770        # then open /preview/index.html
+    python -m http.server 8770        # then open /preview/index.html (add ?modem for an invented modem)
 
 ## Android app ("Wi-Fi di casa")
 
