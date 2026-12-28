@@ -6,7 +6,7 @@
 const TEXT = {
   it: {
     title: "Wi-Fi di casa", overview: "Panoramica", eyeNet: "Rete", eyeInternet: "Internet", speed: "Velocità Internet",
-    chartLine: "Linea", chartBars: "Barre", live: "Dal vivo", freshOne: "1 dispositivo nuovo", freshMany: "{n} dispositivi nuovi",
+    peak: "picco", activeServices: "Servizi attivi", manage: "Gestisci", noServices: "Nessun servizio acceso", live: "Dal vivo", freshOne: "1 dispositivo nuovo", freshMany: "{n} dispositivi nuovi",
     freshNote: "Mai visti prima su questa rete", show: "Guarda", tabNet: "Nodi", tabMobile: "Modem", tabServices: "Servizi",
     kpiRouter: "Router", kpiWifi: "Wi-Fi", pillUp: "Connesso", pillDown: "Assente",
     online: "Internet attivo", offline: "Internet assente",
@@ -77,7 +77,7 @@ const TEXT = {
   },
   en: {
     title: "Home Wi-Fi", overview: "Overview", eyeNet: "Network", eyeInternet: "Internet", speed: "Internet speed",
-    chartLine: "Line", chartBars: "Bars", live: "Live", freshOne: "1 new device", freshMany: "{n} new devices",
+    peak: "peak", activeServices: "Active services", manage: "Manage", noServices: "No service is on", live: "Live", freshOne: "1 new device", freshMany: "{n} new devices",
     freshNote: "Never seen on this network before", show: "Show", tabNet: "Nodes", tabMobile: "Modem", tabServices: "Services",
     kpiRouter: "Router", kpiWifi: "Wi-Fi", pillUp: "Connected", pillDown: "Down",
     online: "Internet is up", offline: "No internet",
@@ -276,17 +276,16 @@ h3.sect{margin:8px 2px -4px;font-size:17px;font-weight:700}
 @keyframes blink{50%{opacity:.25}}
 .chead{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 .chead>svg{color:var(--accent-ink);flex:none}.chead h3{flex:1;min-width:0}
-.seg{display:flex;gap:3px;padding:3px;background:var(--well);border:1px solid var(--line);border-radius:11px}
-.seg button{flex:1;min-height:32px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--soft);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
-.seg button.on{background:var(--card);color:var(--accent-ink);box-shadow:0 1px 2px rgba(0,0,0,.14)}
-.speeds{display:flex;align-items:flex-end;gap:20px;margin-bottom:10px}
-.speeds>span:not(.pill){display:grid;font-size:12.5px;color:var(--soft)}
-.speeds b{font-size:21px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
-.speeds .d b{color:var(--accent-ink)}.speeds .u b{color:var(--up)}
-.speeds .pill{margin-left:auto;margin-bottom:4px}
-.chart{position:relative;height:120px;background:var(--well);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.speeds{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:10px}
+.speeds>span{display:grid;font-size:12.5px;color:var(--soft)}
+.speeds b{font-size:24px;font-weight:800;letter-spacing:-.03em;line-height:1.15;white-space:nowrap}
+.speeds .d b{color:var(--accent-ink)}.speeds .u b{color:var(--up)}.speeds .u{text-align:right}
+.chart{position:relative;height:150px;background:var(--well);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .chart svg{display:block;width:100%;height:100%}
 .chart .peak{position:absolute;top:6px;left:9px;font-size:11px;color:var(--soft)}
+.chart .peak.low{top:auto;bottom:6px}
+.active{display:flex;flex-wrap:wrap;gap:8px}
+.active .pill{min-height:30px;padding:0 12px;font-size:13px}
 .facts{display:grid;padding:4px 16px}
 .facts>div{display:flex;align-items:baseline;gap:12px;min-height:44px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
 .facts>div:last-child{border-bottom:0}
@@ -433,7 +432,6 @@ class OpenWrtRouterPanel extends HTMLElement {
     this._openDetails = new Set();
     this._draft = null;
     this._history = {};
-    this._chartMode = "line";
     this._hiddenTabs = new Set(["mobile", "services"]);
     try { this._chosen = localStorage.getItem("openwrtNetwork"); } catch (error) { this._chosen = null; }
     try { this._tab = localStorage.getItem("openwrtTab") || "home"; } catch (error) { this._tab = "home"; }
@@ -1046,7 +1044,8 @@ class OpenWrtRouterPanel extends HTMLElement {
     const kpi = (icon, label, value, note) =>
       `<div class="kpi"><span class="lab">${svg(icon, 16)}${esc(label)}</span><b>${value}</b><span class="sub">${note}</span></div>`;
     const fact = (label, value) => `<div><span>${esc(label)}</span><b>${value}</b></div>`;
-    const pick = (mode, label) => `<button data-chart="${mode}" class="${this._chartMode === mode ? "on" : ""}" aria-pressed="${this._chartMode === mode}">${esc(label)}</button>`;
+    const known = (this.data.glinet && this.data.glinet.services) || Object.values(nodes).some((n) => n.services);
+    const active = known ? this._activeServices() : [];
     this.shadowRoot.getElementById("hero").innerHTML = `
       <div class="kpis">
         ${kpi("web", t.eyeInternet, `<span class="pill ${up ? "ok" : "low"}"><i></i>${esc(up ? t.pillUp : t.pillDown)}</span>`,
@@ -1059,11 +1058,14 @@ class OpenWrtRouterPanel extends HTMLElement {
           : kpi("memory", t.cpu, `${node.cpu ?? "—"}%`, `${esc(t.ram)} ${node.ram ?? "—"}%`)}
       </div>
       <article class="card">
-        <div class="chead">${svg("pulse", 20)}<h3 class="title">${esc(t.speed)}</h3><div class="seg">${pick("line", t.chartLine)}${pick("bars", t.chartBars)}</div></div>
-        <div class="speeds"><span class="d">${esc(t.download)}<b>${esc(rate(totals.down))}</b></span><span class="u">${esc(t.upload)}<b>${esc(rate(totals.up))}</b></span>
-          ${this.net.ok === false ? "" : `<span class="pill ok live"><i></i>${esc(t.live)}</span>`}</div>
+        <div class="chead">${svg("pulse", 20)}<h3 class="title">${esc(t.speed)}</h3>${this.net.ok === false ? "" : `<span class="pill ok live"><i></i>${esc(t.live)}</span>`}</div>
+        <div class="speeds"><span class="d">${esc(t.download)}<b>${esc(rate(totals.down))}</b></span><span class="u">${esc(t.upload)}<b>${esc(rate(totals.up))}</b></span></div>
         ${this._chart()}
       </article>
+      ${known ? `<article class="card">
+        <div class="chead">${svg("apps", 20)}<h3 class="title">${esc(t.activeServices)}</h3><button class="mini" data-tab="services">${esc(t.manage)}</button></div>
+        <div class="active">${active.map((name) => `<span class="pill ok"><i></i>${esc(name)}</span>`).join("") || `<span class="sub">${esc(t.noServices)}</span>`}</div>
+      </article>` : ""}
       <article class="card facts">
         ${fact(t.topDown, top(totals.top_down, "down"))}${fact(t.topUp, top(totals.top_up, "up"))}
         ${fact(t.usageTotal, `↓ ${size(used.down)} · ↑ ${size(used.up)}`)}
@@ -1071,28 +1073,45 @@ class OpenWrtRouterPanel extends HTMLElement {
       </article>`;
   }
 
-  /** The last readings of the speed, newest on the right. */
+  /** The services that are on; with more than one node, which node runs them. */
+  _activeServices() {
+    const t = this.t, gl = this.data.glinet || {}, nodes = Object.values(this.data.nodes), found = [];
+    for (const [key, on] of Object.entries(gl.services || {})) {
+      if (on) found.push(key.startsWith("nas_") ? `${t.storage} ${SHARES[key.slice(4)] || key.slice(4).toUpperCase()}` : SERVICES[key] || key);
+    }
+    for (const tunnel of gl.tunnels || []) if (tunnel.enabled) found.push(`${t.vpn} ${tunnel.name}`);
+    for (const node of nodes) {
+      for (const [key, on] of Object.entries((node.online && node.services) || {})) {
+        if (on) found.push(nodes.length > 1 ? `${SERVICES[key] || key} · ${node.name}` : SERVICES[key] || key);
+      }
+    }
+    return found;
+  }
+
+  /** The last readings of the speed, newest on the right: download above the middle line, upload below it.
+   *  Each half has a scale of its own, so a small download still shows next to a large upload. */
   _chart() {
     const points = this._history[this.net.entry_id] || [];
-    const W = 320, H = 120, step = W / (CHART_SLOTS - 1), slot = W / CHART_SLOTS;
-    const peak = Math.max(0.1, ...points.map((p) => Math.max(p.down, p.up)));
-    const max = peak * 1.15;
-    const y = (value) => (H - 3 - (value / max) * (H - 28)).toFixed(1);
-    const x = (i) => (W - (points.length - 1 - i) * step).toFixed(1);
-    let marks = [0.25, 0.5, 0.75].map((f) => `<line x1="0" x2="${W}" y1="${H * f}" y2="${H * f}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>`).join("");
-    if (this._chartMode === "bars") {
-      points.forEach((p, i) => {
-        const left = W - (points.length - i) * slot;
-        marks += `<rect x="${(left + 0.8).toFixed(1)}" y="${y(p.down)}" width="${(slot / 2 - 0.8).toFixed(1)}" height="${(H - y(p.down)).toFixed(1)}" fill="var(--accent)"/>` +
-          `<rect x="${(left + slot / 2).toFixed(1)}" y="${y(p.up)}" width="${(slot / 2 - 0.8).toFixed(1)}" height="${(H - y(p.up)).toFixed(1)}" fill="var(--up)"/>`;
-      });
-    } else if (points.length) {
-      const path = (key) => points.map((p, i) => `${i ? "L" : "M"}${x(i)} ${y(p[key])}`).join("") + (points.length === 1 ? `h-${step.toFixed(1)}` : "");
-      marks += `<path d="${path("down")}L${W} ${H}L${x(0)} ${H}Z" fill="var(--accent)" opacity=".14"/>` +
-        `<path d="${path("down")}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` +
-        `<path d="${path("up")}" fill="none" stroke="var(--up)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
-    }
-    return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(this.t.speed)}">${marks}</svg><span class="peak">${esc(rate(max))}</span></div>`;
+    const W = 320, H = 150, mid = H / 2, step = W / (CHART_SLOTS - 1);
+    const half = (key, sign, colour) => {
+      if (!points.length) return "";
+      const values = points.map((p) => p[key]), high = Math.max(...values), low = Math.min(...values);
+      const floor = Math.max(0, low - Math.max(high - low, high * 0.08, 0.001) * 0.6), span = high - floor || 1;
+      const dots = values.map((v, i) => [+(W - (points.length - 1 - i) * step).toFixed(1), +(mid + sign * (4 + ((v - floor) / span) * (mid - 14))).toFixed(1)]);
+      if (dots.length === 1) dots.unshift([+(dots[0][0] - step).toFixed(1), dots[0][1]]);
+      const line = dots.map((p, i) => {
+        if (!i) return `M${p[0]} ${p[1]}`;
+        const q = dots[i - 1], m = +((q[0] + p[0]) / 2).toFixed(1);
+        return `C${m} ${q[1]} ${m} ${p[1]} ${p[0]} ${p[1]}`;
+      }).join("");
+      return `<linearGradient id="fade-${key}" x1="0" y1="${sign < 0 ? 0 : 1}" x2="0" y2="${sign < 0 ? 1 : 0}"><stop offset="0" style="stop-color:${colour};stop-opacity:.42"/><stop offset="1" style="stop-color:${colour};stop-opacity:0"/></linearGradient>
+        <path d="${line}L${W} ${mid}L${dots[0][0]} ${mid}Z" fill="url(#fade-${key})"/>
+        <path d="${line}" fill="none" stroke="${colour}" stroke-width="2.2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+    };
+    const peak = (key) => (points.length ? `${this.t.peak} ${rate(Math.max(...points.map((p) => p[key])))}` : "");
+    return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(this.t.speed)}">
+      ${half("down", -1, "var(--accent)")}${half("up", 1, "var(--up)")}<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" stroke="var(--line)" vector-effect="non-scaling-stroke"/></svg>
+      <span class="peak">${esc(peak("down"))}</span><span class="peak low">${esc(peak("up"))}</span></div>`;
   }
 
   _renderNodes() {
@@ -1303,7 +1322,7 @@ class OpenWrtRouterPanel extends HTMLElement {
   }
 
   _click(event) {
-    const target = event.target.closest("[data-do],[data-filter],[data-sort],[data-client],[data-net],[data-tab],[data-chart]");
+    const target = event.target.closest("[data-do],[data-filter],[data-sort],[data-client],[data-net],[data-tab]");
     if (!target) return;
     const t = this.t, d = target.dataset;
     if (d.tab) {
@@ -1312,7 +1331,6 @@ class OpenWrtRouterPanel extends HTMLElement {
       this._showTab(d.tab);
       return window.scrollTo(0, 0);
     }
-    if (d.chart) { this._chartMode = d.chart; return this._renderHero(); }
     if (d.filter) { this._filter = d.filter; this._renderFilters(); return this._renderClients(); }
     if (d.sort) { this._sort = d.sort; this._renderFilters(); return this._renderClients(); }
     if (d.net) {
